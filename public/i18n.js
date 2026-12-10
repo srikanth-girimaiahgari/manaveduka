@@ -19,6 +19,8 @@ const te = {
     "Continue":  "కొనసాగండి",
     "Discover. Book. Celebrate.": "వెతకండి. బుక్ చేసుకోండి. వేడుక జరుపుకోండి.",
     "One Destination. Endless Celebrations.": "ఒకే చోట. ఎన్నో వేడుకలు.",
+    "Find local event pros": "మీ దగ్గర వేడుక నిపుణులు",
+    "Explore makeup, photography, venues, reels and more near you.": "మీ దగ్గర మేకప్, ఫోటోగ్రఫీ, వేదికలు, రీల్స్ సేవలను చూడండి.",
     "Reels Makers": "రీల్స్ రూపొందించే వారు",
     "Select an event type": "వేడుక రకాన్ని ఎంచుకోండి",
     "Anniversary": "వార్షికోత్సవం",

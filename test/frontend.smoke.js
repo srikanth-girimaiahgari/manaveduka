@@ -16,6 +16,7 @@ async function main() {
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(base);
       await page.locator('.hero-photo').evaluate(img => img.decode());
+      await page.getByRole('heading', { name: 'Find local event pros' }).waitFor();
       assert.equal(await page.locator('.service').count(), 7);
       assert.deepEqual((await page.locator('.service').allTextContents()).map(text => text.trim()).slice(1, 3),
         ['Photographers', 'Reels Makers']);
@@ -115,15 +116,19 @@ async function main() {
     await languageTrigger.press('Enter');
     await languageTrigger.press('Escape');
     assert.equal(await page.locator('header .language').evaluate(el => el.open), false);
-    await languageTrigger.press('ArrowDown');
-    assert.equal(await page.locator('header [data-language="English"]').evaluate(el => el === document.activeElement), true);
-    await page.locator('header [data-language="English"]').press('ArrowDown');
+    const profileMenu = page.locator('[data-language-menu="profile"]');
+    const profileTrigger = profileMenu.locator('summary');
+    await profileTrigger.press('ArrowDown');
+    assert.equal(await profileMenu.locator('[data-language="English"]').evaluate(el => el === document.activeElement), true);
+    await profileMenu.locator('[data-language="English"]').press('ArrowDown');
     await Promise.all([
       page.waitForResponse(response => response.url().endsWith('/api/me') && response.request().method() === 'PUT' && response.ok()),
-      page.locator('header [data-language="Telugu"]').press('Enter')
+      profileMenu.locator('[data-language="Telugu"]').press('Enter')
     ]);
+    assert.equal(await profileTrigger.evaluate(el => el === document.activeElement), true);
+    await languageTrigger.getByText('తెలుగు', { exact: true }).waitFor();
     await page.reload();
-    await page.getByRole('heading', { name: 'ఒకే చోట. ఎన్నో వేడుకలు.' }).waitFor();
+    await page.getByRole('heading', { name: 'మీ దగ్గర వేడుక నిపుణులు' }).waitFor();
     const teluguLogo = await page.locator('.brand img').evaluate(async img => {
       await img.decode();
       return new URL(img.currentSrc).pathname;

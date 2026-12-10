@@ -148,33 +148,35 @@ async function changeLanguage(value) {
   await queueProfile({ language: value }).catch(error => feedback(error.message));
 }
 
-function languageMenu() {
+function languageMenu(placement = 'header') {
   const globe = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18Z"/>';
   const check = '<path d="m5 12 4 4L19 6"/>';
-  return `<details class="language">
+  return `<details class="language" data-language-menu="${placement}">
     <summary><span class="sr-only">${t('Preferred language')}: </span>
       ${icon(globe)}<span>${t(lang)}</span>${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
     <div class="language-options">${['English', 'Telugu'].map(value =>
-      `<button type="button" data-language="${value}" aria-pressed="${value === lang}" onclick="selectHeaderLanguage(this)">
+      `<button type="button" data-language="${value}" aria-pressed="${value === lang}" onclick="selectMenuLanguage(this)">
         <span>${t(value)}</span>${value === lang ? icon(check) : ''}</button>`).join('')}</div>
     </details>`;
 }
 
-function selectHeaderLanguage(button) {
+function selectMenuLanguage(button) {
+  const placement = button.closest('.language').dataset.languageMenu;
   const value = button.dataset.language;
   if (value !== lang) changeLanguage(value);
-  const menu = app.querySelector('header .language');
+  const menu = app.querySelector(`[data-language-menu="${placement}"]`);
   menu.open = false;
   menu.querySelector('summary').focus();
 }
 
 document.addEventListener('click', ({ target }) => {
-  const menu = app.querySelector('header .language[open]');
-  if (menu && !menu.contains(target)) menu.open = false;
+  app.querySelectorAll('.language[open]').forEach(menu => {
+    if (!menu.contains(target)) menu.open = false;
+  });
 });
 
 app.addEventListener('keydown', event => {
-  const menu = event.target.closest('header .language');
+  const menu = event.target.closest('.language');
   if (!menu) return;
   if (event.key === 'Escape' && menu.open) {
     event.preventDefault();
@@ -364,9 +366,8 @@ function home() {
     ${serviceIcon(i)}<span>${t(name)}</span></button>`).join('');
   return `<section class="home-hero"><div class="hero-copy">
     <button class="location-link" onclick="go('location')" aria-label="${t('Your location')}">${icon(locationPin)} ${t(locationName)}, ${t('Telangana')} ▾</button>
-    <p class="hero-tagline">${t('Discover. Book. Celebrate.')}</p>
-    ${heading('One Destination. Endless Celebrations.')}
-    <p>${t('Discover and book trusted local professionals for every celebration, all in one place.')}</p>
+    ${heading('Find local event pros')}
+    <p>${t('Explore makeup, photography, venues, reels and more near you.')}</p>
     <a href="#services" class="primary-link">${t('Explore services')} ↓</a>
     </div><div class="hero-media"><img class="hero-photo" src="/celebration-hero.jpg" width="1672" height="941" fetchpriority="high"
       alt="${t('A group celebrates while a creator films with a phone')}"></div></section>
@@ -513,8 +514,8 @@ function screen() {
         (items.length ? '' : `<p>${t('No saved vendors yet.')}</p>`) : authActions('wishlist'));
     }
     case 'profile':
-      return heading('My profile') + `<label>${t('Preferred language')}<select onchange="changeLanguage(this.value)">
-        ${options(['English','Telugu'],lang)}</select></label>` + (profile ? `<form onsubmit="event.preventDefault();saveProfile(this,event.submitter)">
+      return heading('My profile') + `<div class="profile-language"><span>${t('Preferred language')}</span>
+        ${languageMenu('profile')}</div>` + (profile ? `<form onsubmit="event.preventDefault();saveProfile(this,event.submitter)">
         ${field('Full name','name',profile.name,'required minlength="2" maxlength="100" autocomplete="name"')}
         ${field('Mobile number','phone',profile.phone,'type="tel" readonly')}
         ${field('Email (optional)','email',profile.email,'type="email" maxlength="254" autocomplete="email"')}
