@@ -19,9 +19,21 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.58.2
       - name: Run browser smoke tests with runner Chrome
         run: |
-          chrome_path="$(command -v google-chrome)"
+          if ! chrome_path="$(command -v google-chrome)"; then
+            echo "::error::Google Chrome was not found on the runner."
+            exit 1
+          fi
           "$chrome_path" --version
-          CHROME_PATH="$chrome_path" npm run test:browser
+          log_file="$RUNNER_TEMP/browser-smoke.log"
+          if CHROME_PATH="$chrome_path" npm run test:browser >"$log_file" 2>&1; then
+            cat "$log_file"
+          else
+            cat "$log_file"
+            details="$(grep -m 1 -E 'Error:|Timeout |AssertionError|not found' "$log_file" || true)"
+            location="$(grep -m 1 -E 'frontend\.smoke\.js:[0-9]+' "$log_file" || true)"
+            printf '::error::Browser smoke failed. %s %s\n' "$details" "$location"
+            exit 1
+          fi
       - run: docker compose logs app
         if: failure()
       - run: docker compose down
