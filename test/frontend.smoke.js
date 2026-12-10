@@ -116,6 +116,15 @@ async function main() {
 }
 
 async function noOverflow(page) {
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const overflow = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= innerWidth) return '';
+    const elements = [...document.querySelectorAll('#app *')].filter(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return left < -1 || right > width + 1;
+    }).slice(0, 6).map(element => element.tagName + '.' + String(element.className));
+    return `${document.querySelector('#app').className} at ${innerWidth}px (scroll width ${document.documentElement.scrollWidth}): ${elements.join(', ')}`;
+  });
+  assert.ok(!overflow, 'Horizontal overflow: ' + overflow);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
