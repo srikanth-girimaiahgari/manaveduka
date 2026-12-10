@@ -40,7 +40,7 @@ let vendor;
 let pkg;
 let profile;
 let demo = false;
-let preview = false;
+let preview = document.querySelector('meta[name="manaveduka-preview"]') !== null;
 const previewNotice = 'Public preview. Sign-in and bookings are available in the local app.';
 let demoOtp;
 let registration = true;
@@ -75,10 +75,12 @@ function feedback(code, success = false) {
   element.scrollIntoView({ block: 'nearest' });
 }
 
-async function api(endpoint, method = 'GET', body) {
+const api = (endpoint, method, body) => requestJson('/api' + endpoint, method, body);
+
+async function requestJson(url, method = 'GET', body) {
   let response;
   try {
-    response = await fetch('/api' + endpoint, {
+    response = await fetch(url, {
       method, cache: 'no-store',
       ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     });
@@ -553,6 +555,11 @@ app.addEventListener('input', ({ target }) => target.setCustomValidity?.(''));
 async function initialize() {
   render();
   try {
+    if (preview) {
+      catalog = await requestJson('/preview-catalog.json');
+      render();
+      return;
+    }
     const [config, vendors] = await Promise.all([api('/config'), api('/vendors')]);
     const account = config.preview ? undefined : await api('/me').catch(error => {
         if (error.message !== 'SIGN_IN_REQUIRED') throw error;

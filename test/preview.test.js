@@ -11,9 +11,9 @@ test('Netlify preview contains the public catalog and no local database configur
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   buildPreview(directory);
   const read = name => fs.readFileSync(path.join(directory, name), 'utf8');
-  assert.deepEqual(JSON.parse(read('preview-config.json')), { demo: false, preview: true });
   assert.deepEqual(JSON.parse(read('preview-catalog.json')), catalog);
-  assert.match(read('index.html'), /ManaVeduka/);
+  assert.match(read('index.html'), /<meta name="manaveduka-preview" content="true">/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), /manaveduka-preview/);
   assert.equal(fs.existsSync(path.join(directory, '.env')), false);
   assert.equal(fs.existsSync(path.join(directory, 'server.js')), false);
 });
