@@ -28,7 +28,8 @@ test('staff sign-in isolates all roles, accounts, and revoked sessions', async t
   const password = randomBytes(24).toString('base64url');
   const accounts = [];
   const phone = '600' + randomInt(1000000, 10000000);
-  const scopes = ['vendor', 'admin'].map(role => hash(`${role}|::ffff:127.0.0.1`));
+  const scopes = ['vendor', 'admin', 'vendor-registration'].flatMap(role =>
+    ['127.0.0.1', '::ffff:127.0.0.1'].map(ip => hash(`${role}|${ip}`)));
   t.after(async () => {
     try {
       await db.query('DELETE FROM staff_sessions WHERE account_id = ANY($1::integer[])', [accounts.map(item => item.id)]);
@@ -40,15 +41,26 @@ test('staff sign-in isolates all roles, accounts, and revoked sessions', async t
       await db.end();
     }
   });
+  await db.query('DELETE FROM staff_login_limits WHERE scope = ANY($1::text[])', [scopes]);
 
   assert.equal((await request('/vendor/dashboard', 302)).headers.get('location'), '/vendor/login');
   assert.equal((await request('/admin/dashboard', 302)).headers.get('location'), '/admin/login');
   await request('/api/vendor/me', 401);
   await request('/api/admin/register', 401, { method: 'POST', body: { role: 'admin' } });
+  await request('/admin/register', 404);
   await request('/api/vendor/login', 403, {
     method: 'POST', body: { email: 'vendor@example.invalid', password }, origin: 'https://other.example.invalid'
   });
-  for (const [role, name] of [['vendor', 'first'], ['vendor', 'second'], ['admin', 'operator']]) {
+  const registration = { email: `first-${suffix}@example.invalid`, password, confirmPassword: password };
+  const register = (body, status) => request('/api/vendor/register', status, { method: 'POST', body });
+  await register({ ...registration, role: 'admin' }, 400);
+  await register({ ...registration, confirmPassword: 'Different password' }, 400);
+  const registered = await register(registration, 201);
+  assert.equal(registered.headers.get('set-cookie'), null);
+  accounts.push(await registered.json());
+  assert.equal(accounts[0].role, 'vendor');
+  await register(registration, 409);
+  for (const [role, name] of [['vendor', 'second'], ['admin', 'operator']]) {
     accounts.push(await provisionAccount(db, role, `${name}-${suffix}@example.invalid`, password));
   }
   const [first, second, admin] = accounts;

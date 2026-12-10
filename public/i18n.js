@@ -202,7 +202,16 @@ const te = {
     "The email or password is incorrect.": "ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పుగా ఉంది.",
     "Too many sign-in attempts. Try again later.": "ప్రవేశ ప్రయత్నాలు ఎక్కువయ్యాయి. కొంతసేపు తర్వాత మళ్లీ ప్రయత్నించండి.",
     "Sign in again to continue.": "కొనసాగడానికి మళ్లీ ప్రవేశించండి.",
-    "This account cannot access this portal.": "ఈ ఖాతాకు ఈ పోర్టల్‌లో ప్రవేశం లేదు."
+    "This account cannot access this portal.": "ఈ ఖాతాకు ఈ పోర్టల్‌లో ప్రవేశం లేదు.",
+    "Create a vendor account": "సేవాదారు ఖాతాను సృష్టించండి",
+    "Back to vendor sign in": "సేవాదారు ప్రవేశానికి తిరిగి వెళ్లండి",
+    "Confirm password": "పాస్‌వర్డ్‌ను నిర్ధారించండి",
+    "Use at least 15 characters.": "కనీసం 15 అక్షరాలు ఉపయోగించండి.",
+    "Vendor account created. Sign in to continue.": "సేవాదారు ఖాతా సృష్టించబడింది. కొనసాగడానికి ప్రవేశించండి.",
+    "Enter a valid email and a password with at least 15 characters.": "సరైన ఈమెయిల్ మరియు కనీసం 15 అక్షరాల పాస్‌వర్డ్ నమోదు చేయండి.",
+    "The passwords do not match.": "పాస్‌వర్డ్‌లు సరిపోలడం లేదు.",
+    "A vendor account already uses this email. Try signing in.": "ఈ ఈమెయిల్‌తో ఇప్పటికే సేవాదారు ఖాతా ఉంది. ప్రవేశించడానికి ప్రయత్నించండి.",
+    "Ask the platform operator to create your administrator account.": "మీ నిర్వాహక ఖాతా సృష్టించడానికి వేదిక నిర్వహణ బృందాన్ని సంప్రదించండి."
 };
 const en = Object.fromEntries(Object.keys(te).map(key => [key, key]));
 function tr(key) { return (lang === 'Telugu' ? te : en)[key] ?? key; }

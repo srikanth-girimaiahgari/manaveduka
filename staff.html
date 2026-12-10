@@ -29,6 +29,7 @@
     <section class="staff-panel" aria-labelledby="staff-title">
       <h1 id="staff-title"></h1>
       <p id="staff-feedback" class="staff-feedback" role="alert" hidden></p>
+      <p id="staff-success" class="staff-success" role="status" data-label="Vendor account created. Sign in to continue." hidden></p>
       <form id="staff-login" method="post" hidden>
         <label><span data-label="Email address"></span>
           <input type="email" name="email" required maxlength="254" autocomplete="username">
@@ -36,8 +37,15 @@
         <label><span data-label="Password"></span>
           <input type="password" name="password" required maxlength="256" autocomplete="current-password">
         </label>
-        <button data-label="Sign in"></button>
+        <p id="staff-password-hint" class="muted" data-label="Use at least 15 characters." hidden></p>
+        <label id="staff-confirm" hidden><span data-label="Confirm password"></span>
+          <input type="password" name="confirmPassword" maxlength="256" autocomplete="new-password" disabled>
+        </label>
+        <button id="staff-submit" data-label="Sign in"></button>
       </form>
+      <p id="staff-admin-hint" class="muted" data-label="Ask the platform operator to create your administrator account." hidden></p>
+      <a id="staff-register-link" href="/vendor/register" data-label="Create a vendor account" hidden></a>
+      <a id="staff-login-link" href="/vendor/login" data-label="Back to vendor sign in" hidden></a>
       <div id="staff-account" hidden>
         <p data-label="Signed-in account"></p>
         <p id="staff-email"></p>

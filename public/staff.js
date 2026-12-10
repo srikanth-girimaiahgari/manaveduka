@@ -1,7 +1,8 @@
 const [role, screen] = window.location.pathname.split('/').filter(Boolean);
 const isDashboard = screen === 'dashboard';
+const isRegistration = role === 'vendor' && screen === 'register';
 const title = role === 'vendor'
-  ? (isDashboard ? 'Vendor dashboard' : 'Vendor sign in')
+  ? (isDashboard ? 'Vendor dashboard' : isRegistration ? 'Create a vendor account' : 'Vendor sign in')
   : (isDashboard ? 'Admin dashboard' : 'Admin sign in');
 let lang = localStorage.getItem('mv_language') === 'Telugu' ? 'Telugu' : 'English';
 let feedbackKey;
@@ -13,6 +14,9 @@ const feedbackElement = document.querySelector('#staff-feedback');
 const errors = {
   INVALID_CREDENTIALS: 'The email or password is incorrect.',
   TOO_MANY_ATTEMPTS: 'Too many sign-in attempts. Try again later.',
+  INVALID_REGISTRATION: 'Enter a valid email and a password with at least 15 characters.',
+  PASSWORD_MISMATCH: 'The passwords do not match.',
+  VENDOR_ACCOUNT_EXISTS: 'A vendor account already uses this email. Try signing in.',
   SIGN_IN_REQUIRED: 'Sign in again to continue.',
   ROLE_REQUIRED: 'This account cannot access this portal.'
 };
@@ -64,6 +68,29 @@ if (isDashboard) {
   });
 } else {
   loginForm.hidden = false;
+  if (isRegistration) {
+    const password = loginForm.elements.password;
+    password.minLength = 15;
+    password.autocomplete = 'new-password';
+    password.setAttribute('aria-describedby', 'staff-password-hint');
+    loginForm.elements.confirmPassword.disabled = false;
+    loginForm.elements.confirmPassword.required = true;
+    document.querySelector('#staff-confirm').hidden = false;
+    document.querySelector('#staff-password-hint').hidden = false;
+    document.querySelector('#staff-login-link').hidden = false;
+    document.querySelector('#staff-submit').dataset.label = 'Create a vendor account';
+    renderStaffLabels();
+  } else if (role === 'vendor') {
+    if (sessionStorage.getItem('mv_vendor_registered')) {
+      sessionStorage.removeItem('mv_vendor_registered');
+      document.querySelector('#staff-success').hidden = false;
+    }
+    fetch('/api/config').then(response => response.json()).then(config => {
+      if (config.demo === true) document.querySelector('#staff-register-link').hidden = false;
+    }).catch(() => {});
+  } else {
+    document.querySelector('#staff-admin-hint').hidden = false;
+  }
 }
 
 loginForm.addEventListener('submit', async event => {
@@ -71,8 +98,13 @@ loginForm.addEventListener('submit', async event => {
   const button = event.submitter;
   button.disabled = true;
   try {
-    await staffRequest('login', 'POST', Object.fromEntries(new FormData(loginForm)));
-    window.location.replace(`/${role}/dashboard`);
+    await staffRequest(isRegistration ? 'register' : 'login', 'POST', Object.fromEntries(new FormData(loginForm)));
+    if (isRegistration) {
+      sessionStorage.setItem('mv_vendor_registered', 'true');
+      window.location.replace('/vendor/login');
+    } else {
+      window.location.replace(`/${role}/dashboard`);
+    }
   } catch (error) {
     showStaffError(error.message);
     button.disabled = false;

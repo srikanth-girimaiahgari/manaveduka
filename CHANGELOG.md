@@ -1,5 +1,10 @@
 # Changelog
 
+## Vendor sign-up · Local review
+
+- Added a local vendor account sign-up page, duplicate-email and password confirmation checks, and a link back to sign-in.
+- Kept administrator account creation behind the operator provisioning command.
+
 ## Milestone 2 · Local review
 
 - Added password-based vendor and admin sign-in, protected role dashboards, and backend session, role and source-IP checks.

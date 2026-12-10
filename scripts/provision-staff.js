@@ -22,6 +22,6 @@ async function main() {
 }
 
 if (require.main === module) main().catch(error => {
-  console.error(error.code ? `Provisioning failed (${error.code}).` : error.message);
+  console.error(error.code && error.code !== 'STAFF_ACCOUNT_EXISTS' ? `Provisioning failed (${error.code}).` : error.message);
   process.exitCode = 1;
 });

@@ -20,7 +20,7 @@ In PowerShell 7:
 Read-Host 'Password for this new account' -MaskInput | docker compose exec -T app node scripts/provision-staff.js admin '<admin-email>'
 ```
 
-Use the same command with `vendor` for a vendor test account. Sign in at `/admin/login` or `/vendor/login`. Share credentials through an approved private channel. There are no seeded staff accounts or public staff registration endpoints.
+Use the same command with `vendor` when you need to provision a vendor manually. In local demo mode, vendors can also self-register at `/vendor/register` and then sign in. This creates a vendor portal account. It gives no administrator privileges and creates no marketplace listing. Share staff credentials through an approved private channel. There are no seeded staff accounts or public administrator registration endpoints.
 
 ## Before public staff access
 

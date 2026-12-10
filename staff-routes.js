@@ -1,12 +1,12 @@
 const { randomBytes } = require('node:crypto');
 const path = require('node:path');
-const { roles, normalizeEmail, validPassword, verifyPassword } = require('./staff-credentials');
+const { roles, normalizeEmail, validPassword, verifyPassword, provisionAccount } = require('./staff-credentials');
 
 const portal = path.join(__dirname, 'staff.html');
 const durations = { vendor: 8 * 60 * 60 * 1000, admin: 2 * 60 * 60 * 1000 };
 const cookieName = 'mv_staff';
 
-module.exports = function registerStaffRoutes(app, db, { route, hash, error }) {
+module.exports = function registerStaffRoutes(app, db, { route, hash, error, demo }) {
   const cookieOptions = {
     httpOnly: true, sameSite: 'strict', path: '/',
     secure: process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true'
@@ -62,6 +62,30 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error }) {
     res.set('Cache-Control', 'no-store');
     res.set('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.sendFile(portal);
+  }
+
+  if (demo) {
+    app.get('/vendor/register', sendPortal);
+    app.post('/api/vendor/register', sameOrigin, route(async (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      const attempt = await allowAttempt(req, 'vendor-registration');
+      if (attempt.attempts > 15) {
+        res.set('Retry-After', String(attempt.retry_after));
+        return error(res, 429, 'TOO_MANY_ATTEMPTS');
+      }
+      const { email, password, confirmPassword, role } = req.body ?? {};
+      if (role !== undefined || !normalizeEmail(email) || !validPassword(password)) {
+        return error(res, 400, 'INVALID_REGISTRATION');
+      }
+      if (password !== confirmPassword) return error(res, 400, 'PASSWORD_MISMATCH');
+      try {
+        const account = await provisionAccount(db, 'vendor', email, password);
+        res.status(201).json(account);
+      } catch (err) {
+        if (err.code !== 'STAFF_ACCOUNT_EXISTS') throw err;
+        error(res, 409, 'VENDOR_ACCOUNT_EXISTS');
+      }
+    }));
   }
 
   for (const role of roles) {

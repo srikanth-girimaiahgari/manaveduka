@@ -74,7 +74,7 @@ app.post('/api/login', route(async (req, res) => {
   }).json({ ok: true, customer });
 }));
 
-require('./staff-routes')(app, db, { route, hash, error });
+require('./staff-routes')(app, db, { route, hash, error, demo });
 
 app.use('/api', route(async (req, res, next) => {
   res.set('Cache-Control', 'no-store');

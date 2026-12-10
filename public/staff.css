@@ -4,4 +4,6 @@
 .staff-panel { padding: clamp(1.25rem, 4vw, 2rem); border-radius: 1.15rem; border: 1px solid var(--line); background: var(--paper); }
 .staff-panel h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); margin-bottom: 1rem; }
 .staff-feedback { padding: .65rem .8rem; background: #ffe8ea; color: #651527; border-radius: .65rem; }
+.staff-success { padding: .65rem .8rem; background: #e9f4e9; color: #215b31; border-radius: .65rem; }
+.staff-panel > a { display: inline-block; margin-top: 1rem; color: var(--wine); font-weight: 650; }
 #staff-email { font-weight: 650; }

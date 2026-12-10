@@ -34,7 +34,11 @@ async function provisionAccount(db, role, inputEmail, password) {
     INSERT INTO staff_accounts (role, email, password_hash)
     VALUES ($1, $2, $3) ON CONFLICT (role, email) DO NOTHING RETURNING id, role, email
   `, [role, email, `scrypt-v1:${salt.toString('hex')}:${digest.toString('hex')}`]);
-  if (!result.rowCount) throw Error('An account already exists for this role and email.');
+  if (!result.rowCount) {
+    const error = Error('An account already exists for this role and email.');
+    error.code = 'STAFF_ACCOUNT_EXISTS';
+    throw error;
+  }
   return result.rows[0];
 }
 

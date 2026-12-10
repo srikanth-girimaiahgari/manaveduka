@@ -28,5 +28,6 @@ Authentication failures return 401, invalid inputs normally return 400, and prod
 | POST /api/{role}/login | Public | Accepts email and password for the named portal, and issues its staff cookie. |
 | GET /api/{role}/me | Matching staff role | Returns the signed-in account's ID, email and role. |
 | POST /api/{role}/logout | Matching staff role | Revokes the session and clears its cookie. |
+| POST /api/vendor/register | Local demo only | Accepts `email`, `password` and `confirmPassword`. Creates a vendor account without issuing a session. Duplicate email in the vendor portal returns 409. |
 
 Invalid or expired sessions return 401. A valid session from the other role returns 403. A login that exceeds the rate limit returns 429 with a Retry-After header. Staff pages live at `/{role}/login` and `/{role}/dashboard`. The dashboard checks the same database-backed role before it serves HTML. Vendor onboarding and admin workflows are later milestones.
