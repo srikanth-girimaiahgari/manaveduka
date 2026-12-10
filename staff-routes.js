@@ -1,6 +1,7 @@
 const { randomBytes } = require('node:crypto');
 const path = require('node:path');
 const { roles, normalizeEmail, validPassword, verifyPassword, provisionAccount } = require('./staff-credentials');
+const { registerVendorOnboarding } = require('./vendor-onboarding');
 
 const portal = path.join(__dirname, 'staff.html');
 const durations = { vendor: 8 * 60 * 60 * 1000, admin: 2 * 60 * 60 * 1000 };
@@ -125,11 +126,14 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
       await db.query('DELETE FROM staff_sessions WHERE token = $1', [req.staff.tokenHash]);
       res.clearCookie(cookieName, cookieOptions).json({ ok: true });
     }));
+    registerVendorOnboarding(app, db, { role, route, error, sameOrigin });
     app.use(prefix, (req, res) => error(res, 404, 'INVALID_REQUEST'));
 
     app.get(`/${role}`, (req, res) => res.redirect(`/${role}/dashboard`));
     app.get(`/${role}/login`, sendPortal);
-    app.get(`/${role}/dashboard`, route(async (req, res) => {
+    const dashboardRoutes = [`/${role}/dashboard`];
+    if (role === 'vendor') dashboardRoutes.push('/vendor/onboarding');
+    app.get(dashboardRoutes, route(async (req, res) => {
       res.set('Cache-Control', 'no-store');
       const session = await loadSession(req);
       if (session?.account.role !== role) return res.redirect(`/${role}/login`);

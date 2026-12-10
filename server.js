@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const catalog = require('./catalog.json');
+const { approvedListings } = require('./vendor-onboarding');
 
 const app = express();
 const db = new Pool(process.env.DATABASE_URL
@@ -32,7 +33,10 @@ app.get('/health', route(async (req, res) => {
   res.json({ ok: true });
 }));
 app.get('/api/config', (req, res) => res.json(demo ? { demo, demoOtp } : { demo }));
-app.get('/api/vendors', (req, res) => res.json(catalog));
+app.get('/api/vendors', route(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json([...catalog, ...await approvedListings(db)]);
+}));
 app.get('/api/availability', route(async (req, res) => {
   const { vendor, date } = req.query;
   if (!validDate(date) || !catalog.some(item => item.name === vendor)) {

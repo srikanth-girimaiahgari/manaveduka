@@ -7,8 +7,9 @@ Local review gates each milestone. Start the next major milestone after the prev
 - Working locally: customer demo authentication, profiles, location selection, bilingual browsing, wishlist, vendor discovery, packages, and simulated booking.
 - Working publicly: the Netlify static browsing preview with the sample catalog.
 - Working locally as a foundation: separate vendor and admin sign-in, protected account shells, and database-backed role enforcement.
+- Working locally: vendor self-registration, draft and submission flow, audited admin decisions and approved listing discovery.
 - Partial: vendor-day conflict checking, demo financial totals, and schema initialization. Vendor availability, confirmed payments and multi-role lifecycle tracking still require implementation.
-- Upcoming: vendor onboarding and approval, portal operations, reporting, reviews, real integrations and production hosting.
+- Upcoming: package and availability management for approved vendors, portfolio uploads, private document storage, operational reporting, reviews, real integrations and production hosting.
 
 ## Prioritized backlog
 

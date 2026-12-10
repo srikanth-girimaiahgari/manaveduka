@@ -1,5 +1,5 @@
 const [role, screen] = window.location.pathname.split('/').filter(Boolean);
-const isDashboard = screen === 'dashboard';
+const isDashboard = screen === 'dashboard' || screen === 'onboarding';
 const isRegistration = role === 'vendor' && screen === 'register';
 const title = role === 'vendor'
   ? (isDashboard ? 'Vendor dashboard' : isRegistration ? 'Create a vendor account' : 'Vendor sign in')
@@ -12,6 +12,11 @@ const loginForm = document.querySelector('#staff-login');
 const logoutButton = document.querySelector('#staff-logout');
 const feedbackElement = document.querySelector('#staff-feedback');
 const errors = {
+  INVALID_APPLICATION: 'Check the business details and any HTTPS links.',
+  APPLICATION_INCOMPLETE: 'Complete the required business details before submitting.',
+  APPLICATION_CHANGED: 'This application changed. Refresh the page before trying again.',
+  APPLICATION_NOT_FOUND: 'This application is no longer available.',
+  INVALID_REVIEW: 'Choose a review action and provide a reason when required.',
   INVALID_CREDENTIALS: 'The email or password is incorrect.',
   TOO_MANY_ATTEMPTS: 'Too many sign-in attempts. Try again later.',
   INVALID_REGISTRATION: 'Enter a valid email and a password with at least 15 characters.',
@@ -59,9 +64,11 @@ languageControl.addEventListener('change', () => {
 renderStaffLabels();
 
 if (isDashboard) {
-  staffRequest('me').then(account => {
+  document.querySelector('.staff-main').classList.add('staff-main-wide');
+  staffRequest('me').then(async account => {
     document.querySelector('#staff-email').textContent = account.email;
     document.querySelector('#staff-account').hidden = false;
+    await openStaffWorkspace(role);
   }).catch(error => {
     if (['SIGN_IN_REQUIRED', 'ROLE_REQUIRED'].includes(error.message)) window.location.replace(`/${role}/login`);
     else showStaffError(error.message);

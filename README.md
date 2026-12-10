@@ -13,7 +13,7 @@ docker compose ps
 
 Compose's local app uses development mode. Use fictional details and OTP `5387` to register or sign in. PostgreSQL stores profile changes, preferred language, saved vendors, and bookings. Vendor availability is checked by date and the database rejects competing bookings for the same vendor and date. Payments and vendor identities use sample data, and Instagram buttons currently link to Instagram's home page.
 
-Local vendors can create an account at `/vendor/register` and sign in at `/vendor/login`. Administrators sign in at `/admin/login` after a trusted operator creates their account using the command in [SECURITY.md](SECURITY.md). Business onboarding and marketplace listing approval come in the next reviewed milestone.
+Local vendors can use **Become a partner**, create an account at `/vendor/register`, and login to complete their business application at `/vendor/onboarding`. Administrators sign in at `/admin/login` after a trusted operator provisions their account using [SECURITY.md](SECURITY.md). They review submissions from `/admin/dashboard`. Approved businesses appear in local category listings with profile details and starting prices. Packages for approved listings are a later milestone.
 
 ## Live development
 

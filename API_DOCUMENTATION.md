@@ -6,7 +6,7 @@ Express accepts same-origin JSON requests. Errors follow `{"error":"CODE"}`. Loc
 | --- | --- | --- |
 | GET /health | Public | Checks database connectivity. |
 | GET /api/config | Public | Returns demo mode configuration. |
-| GET /api/vendors | Public | Returns sample vendors, service categories and packages. |
+| GET /api/vendors | Public | Returns the sample catalog and public fields for approved, active vendor applications. Approved entries include `listingId`, `startingPrice` and category, with one entry per selected category. |
 | GET /api/availability | Public | Checks the sample `vendor` and ISO `date`. |
 | POST /api/login | Local demo | Accepts `phone`, `otp`, and optional `name` and `email` for registration. Issues a customer session. |
 | POST /api/logout | Customer | Revokes the active session. |
@@ -30,4 +30,17 @@ Authentication failures return 401, invalid inputs normally return 400, and prod
 | POST /api/{role}/logout | Matching staff role | Revokes the session and clears its cookie. |
 | POST /api/vendor/register | Local demo only | Accepts `email`, `password` and `confirmPassword`. Creates a vendor account without issuing a session. Duplicate email in the vendor portal returns 409. |
 
-Invalid or expired sessions return 401. A valid session from the other role returns 403. A login that exceeds the rate limit returns 429 with a Retry-After header. Staff pages live at `/{role}/login` and `/{role}/dashboard`. The dashboard checks the same database-backed role before it serves HTML. Vendor onboarding and admin workflows are later milestones.
+Invalid or expired sessions return 401. A valid session from the other role returns 403. A login that exceeds the rate limit returns 429 with a Retry-After header. Staff pages live at `/{role}/login` and `/{role}/dashboard`. The dashboard checks the role before it serves HTML.
+
+## Vendor onboarding
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| GET /api/vendor/application | Vendor | Returns the signed-in vendor's application and available category keys. |
+| PUT /api/vendor/application | Vendor | Saves `profile` for the signed-in vendor. Send `version: 0` for a new draft, or the returned version for an editable draft, rejected or information-requested profile. |
+| POST /api/vendor/application/submit | Vendor | Submits complete details using the saved `version`. Incomplete details return 422. |
+| GET /api/admin/applications | Admin | Lists applications by `status` (default submitted) with an optional `after` cursor. Unsubmitted drafts are private. |
+| GET /api/admin/applications/:id | Admin | Reads a submitted application and its latest review history. |
+| POST /api/admin/applications/:id/review | Admin | Applies `decision` using `version` and optional `note`. Information requests, rejections and suspensions require a reason. |
+
+Stale edits or invalid state transitions return 409. The public catalog excludes account IDs, owner names, private addresses, phone numbers, account emails and review notes. Approved listings support discovery now. Their package booking and wishlist integration are planned for later milestones.

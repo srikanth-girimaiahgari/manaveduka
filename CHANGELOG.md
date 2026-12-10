@@ -1,5 +1,11 @@
 # Changelog
 
+## Milestone 3 · Local review
+
+- Added the vendor business application and the admin review queue, including requests for more information, approval, rejection, suspension and reactivation.
+- Published approved vendor profiles in the local marketplace while retaining the sample booking flow.
+- Added versioned writes, review history, and database and browser lifecycle checks.
+
 ## Vendor sign-up · Local review
 
 - Added a local vendor account sign-up page, duplicate-email and password confirmation checks, and a link back to sign-in.

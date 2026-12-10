@@ -29,3 +29,31 @@ CREATE TABLE IF NOT EXISTS staff_login_limits (
   attempts integer NOT NULL,
   reset_at timestamptz NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS vendor_applications (
+  account_id integer PRIMARY KEY REFERENCES staff_accounts(id),
+  listing_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+  profile jsonb NOT NULL,
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN (
+    'draft', 'submitted', 'under_review', 'needs_info', 'approved', 'rejected', 'suspended'
+  )),
+  version integer NOT NULL DEFAULT 1,
+  review_note text NOT NULL DEFAULT '',
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS vendor_applications_status_account_idx
+  ON vendor_applications (status, account_id);
+
+CREATE TABLE IF NOT EXISTS vendor_review_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  account_id integer NOT NULL REFERENCES vendor_applications(account_id),
+  actor_id integer NOT NULL REFERENCES staff_accounts(id),
+  from_status text NOT NULL,
+  to_status text NOT NULL,
+  note text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS vendor_review_events_account_idx
+  ON vendor_review_events (account_id, id DESC);

@@ -4,7 +4,7 @@
     "private": true,
     "scripts": {
         "start": "node server.js",
-        "build": "node --check server.js && node --check staff-routes.js && node --check staff-credentials.js && node --check dev-reload.js && node --check public/app.js && node --check public/i18n.js && node --check public/photos.js && node --check public/staff.js && node --check public/dev-reload.js && node --check scripts/build-netlify-preview.js && node --check scripts/provision-staff.js",
+        "build": "node --check server.js && node --check staff-routes.js && node --check staff-credentials.js && node --check vendor-onboarding.js && node --check dev-reload.js && node --check public/app.js && node --check public/i18n.js && node --check public/photos.js && node --check public/staff.js && node --check public/vendor-onboarding.js && node --check public/dev-reload.js && node --check scripts/build-netlify-preview.js && node --check scripts/provision-staff.js",
         "build:preview": "node scripts/build-netlify-preview.js",
         "test": "node --test test/*.test.js",
         "test:integration": "node --test test/api.integration.js",

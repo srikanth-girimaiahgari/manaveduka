@@ -20,6 +20,27 @@ In Windows PowerShell or PowerShell 7, run this from the repository folder. Repl
 .\scripts\provision-staff.ps1 -Role admin -Email 'you@example.com'
 ```
 
+If Windows blocks script files, paste this block directly into the interactive PowerShell prompt from the repository folder. Replace the example email. The block keeps the current execution policy and uses the same masked password prompt.
+
+```powershell
+& {
+    $password = Read-Host 'New admin password (at least 15 characters)' -AsSecureString
+    if (!$password.Length) { throw 'No password entered.' }
+    $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($password)
+    $previousEncoding = $OutputEncoding
+    try {
+        $OutputEncoding = [Text.UTF8Encoding]::new($false)
+        [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) |
+            docker compose exec -T app node scripts/provision-staff.js admin 'you@example.com'
+        if ($LASTEXITCODE -ne 0) { throw 'Admin account was not created. See the error above.' }
+    } finally {
+        $OutputEncoding = $previousEncoding
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+        $password.Dispose()
+    }
+}
+```
+
 Use the same command with `vendor` when you need to provision a vendor manually. In local demo mode, vendors can also self-register at `/vendor/register` and then sign in. This creates a vendor portal account. It gives no administrator privileges and creates no marketplace listing. Share staff credentials through an approved private channel. There are no seeded staff accounts or public administrator registration endpoints.
 
 ## Before public staff access

@@ -9,7 +9,9 @@
 | staff_accounts | Vendor and admin identities, normalized email, salted password hash and active flag. Role and email form a unique pair. |
 | staff_sessions | Hashed staff session token, account foreign key and expiration timestamp. |
 | staff_login_limits | Hash identifying the portal and client IP, attempts and window reset time. |
+| vendor_applications | One record per vendor staff account, with a stable public listing UUID, validated business profile, workflow status, optimistic concurrency version and latest review note. |
+| vendor_review_events | Tracks workflow transitions with the vendor application, actor, old and new status, reason, and timestamp. |
 
-The sample vendor catalog resides in `catalog.json`. Express executes the idempotent statements in `schema.sql` at startup. Milestone 2 adds the three staff tables. The existing customer tables and rows are preserved.
+The sample vendor catalog resides in `catalog.json`. Express executes the idempotent statements in `schema.sql` at startup. Milestone 3 adds the two vendor tables and indexes. Profile details are validated before storage. Writes use versions to prevent stale saves and competing decisions. Workflow transitions and their history entries are committed in one statement. The existing customer tables and rows are preserved.
 
 For future migrations, preserve existing rows and volumes. Test additive changes on an isolated database and against a snapshot of an older schema. Review data backfills, uniqueness validation and restore plans before any production migration. Planned entities and sequencing are in [ROADMAP.md](ROADMAP.md).

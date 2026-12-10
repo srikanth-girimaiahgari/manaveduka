@@ -24,3 +24,13 @@ Get-Content test/staff.integration.js -Raw | docker compose exec -T app node -
 On Bash, run `docker compose exec -T app node - < test/staff.integration.js`. The suite creates and removes its own synthetic accounts. It exercises password verification, role and account isolation, dashboard redirects, expiration, revocation, disabled accounts, rate limiting and cross-site request rejection.
 
 GitHub Actions runs these checks in its own Compose project. Media and payment workflows will gain dedicated tests when implemented.
+
+## Vendor onboarding
+
+Run the lifecycle API suite inside the isolated application container:
+
+```powershell
+Get-Content test/onboarding.integration.js -Raw | docker compose exec -T app node -
+```
+
+It covers ownership, private drafts, URL validation, version conflicts, review reasons, concurrent approval, publication and audit history. Run `node test/onboarding.browser.js` with `TEST_ONBOARDING_ADMIN_EMAIL` and `TEST_ONBOARDING_ADMIN_PASSWORD` set to a synthetic admin on the isolated database. It creates a synthetic vendor, saves and reloads a draft, submits and approves the profile, and checks marketplace visibility and private-field suppression. Use `CHROME_PATH` if needed.

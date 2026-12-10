@@ -221,7 +221,7 @@ function vendorLogo(item) {
   const index = catalog.indexOf(item);
   const initials = item.name.split(' ').filter(word => !['by', 'with'].includes(word))
     .slice(0, 3).map(word => word[0]).join('');
-  return `<span class="vendor-logo" style="background:${colors[index]}" aria-hidden="true">
+  return `<span class="vendor-logo" style="background:${colors[index % colors.length]}" aria-hidden="true">
     ${icon(serviceIcons[categories.indexOf(item.category)])}<strong>${esc(initials)}</strong></span>`;
 }
 
@@ -373,10 +373,28 @@ function home() {
     <section id="services"><div class="section-heading"><h2>${t('Explore services')}</h2><div class="section-tools">
     <input type="search" aria-label="${t('Search services')}" placeholder="${t('Search services')}"
       oninput="document.querySelectorAll('[data-search]').forEach(item => item.hidden = !item.dataset.search.includes(this.value.trim().toLowerCase()))">
-    ${button('All services', 'categories', true)}</div></div><div class="service-grid">${items}</div></section>`;
+    ${button('All services', 'categories', true)}</div></div><div class="service-grid">${items}</div></section>
+    ${preview ? '' : `<p class="partner-entry"><a href="/vendor">${t('Become a partner')}</a></p>`}`;
+}
+
+function approvedProfile() {
+  const links = [
+    [vendor.instagram, 'View Instagram'], [vendor.website, 'Website link'],
+    [vendor.logo, 'Business logo link'], ...vendor.portfolio.map((url, i) => [url, 'Portfolio', i + 1])
+  ].filter(([url]) => url).map(([url, label, number]) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t(label)}${number ? ' ' + number : ''}</a>`).join('');
+  return `<section class="card"><div class="row">${vendorLogo(vendor)}<div><h1>${esc(vendor.name)}</h1>
+    <p>${t('Approved vendor')} · ${esc(vendor.city)}</p></div></div>
+    <p>${esc(vendor.description)}</p>
+    <p>${t('Service locations')} · ${esc(vendor.serviceAreas.join(', '))}</p>
+    <p>${t('Years of experience')} · ${vendor.experience}</p>
+    <p class="price">${money(vendor.startingPrice)} ${t('onwards')}</p>
+    <p class="muted">${t('Online booking will be available when this vendor adds packages.')}</p>
+    ${links ? `<div class="actions">${links}</div>` : ''}</section>`;
 }
 
 function vendorProfile() {
+  if (vendor.listingId) return approvedProfile();
   const instagram = '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>';
   return `<div class="vendor-intro">${photo(portfolio()[0], 'vendor-cover')}
     <div><div class="row">${vendorLogo(vendor)}<div><h1>${esc(vendor.name)}</h1>
@@ -426,14 +444,15 @@ function screen() {
           ${icon('<path d="m10 6 6 6-6 6"/>')}
         </button>`).join('')}</div>`;
     case 'vendors': {
-      const matches = catalog.filter(item => item.category === categories[category] && item.packages[0].price <= budget);
-      return heading(categories[category]) + `<p>${t(locationName)} · ${t('Sample vendors')}</p>
+      const matches = catalog.filter(item => item.category === categories[category] &&
+        (item.startingPrice ?? item.packages[0].price) <= budget);
+      return heading(categories[category]) + `<p>${t(locationName)} · ${t('Vendors')}</p>
         <label class="budget">${t('Maximum budget')}<select onchange="budget=Number(this.value);render()">
         <option value="Infinity">${t('Any budget')}</option>${[8000,10000,25000,50000].map(value =>
         `<option value="${value}" ${value === budget ? 'selected' : ''}>${money(value)}</option>`).join('')}</select></label>
         <div class="card-grid">${matches.map(item => `<article class="card vendor-card"><div class="row">${vendorLogo(item)}
-        <div><h2>${esc(item.name)}</h2><p class="tag">★ 4.8 · ${t('Demo verified')}</p></div></div>
-        <p class="price">${money(item.packages[0].price)} ${t('onwards')}</p>
+        <div><h2>${esc(item.name)}</h2><p class="tag">${item.listingId ? t('Approved vendor') + ' · ' + esc(item.city) : '★ 4.8 · ' + t('Demo verified')}</p></div></div>
+        <p class="price">${money(item.startingPrice ?? item.packages[0].price)} ${t('onwards')}</p>
         <button onclick="selectVendor(${catalog.indexOf(item)})">${t('View profile')}</button></article>`).join('')}</div>
         ${matches.length ? '' : `<p>${t('No vendors match this budget.')}</p>`}`;
     }

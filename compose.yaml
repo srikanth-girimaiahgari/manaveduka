@@ -49,6 +49,9 @@ services:
         - action: sync+restart
           path: ./staff-routes.js
           target: /app/staff-routes.js
+        - action: sync+restart
+          path: ./vendor-onboarding.js
+          target: /app/vendor-onboarding.js
         - action: sync
           path: ./staff.html
           target: /app/staff.html
