@@ -1,0 +1,25 @@
+name: Integration and browser smoke tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: ${{ github.run_id }}-ephemeral-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: docker compose up -d --build
+      - run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:3000/health
+      - run: npm run test:integration
+      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+      - run: docker compose logs app
+        if: failure()
+      - run: docker compose down
+        if: always()

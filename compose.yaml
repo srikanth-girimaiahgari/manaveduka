@@ -1,0 +1,51 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mana}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}
+      POSTGRES_DB: ${POSTGRES_DB:-mana}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
+    environment:
+      NODE_ENV: development
+      DEMO_MODE: 'true'
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-mana}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}
+      PGDATABASE: ${POSTGRES_DB:-mana}
+    depends_on:
+      db:
+        condition: service_healthy
+    develop:
+      watch:
+        - action: sync
+          path: ./public
+          target: /app/public
+        - action: sync+restart
+          path: ./server.js
+          target: /app/server.js
+        - action: sync+restart
+          path: ./schema.sql
+          target: /app/schema.sql
+        - action: sync+restart
+          path: ./catalog.json
+          target: /app/catalog.json
+        - action: sync+restart
+          path: ./dev-reload.js
+          target: /app/dev-reload.js
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./package-lock.json
+volumes:
+  data:

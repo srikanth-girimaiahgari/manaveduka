@@ -1,0 +1,121 @@
+const assert = require('node:assert/strict');
+const { randomInt } = require('node:crypto');
+const { chromium } = require('playwright');
+
+const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
+
+async function main() {
+  const browser = await chromium.launch({
+    ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH })
+  });
+  try {
+    for (const [width, height] of [[1920,1080], [1366,768], [768,1024], [390,844]]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(base);
+      await page.locator('.hero-photo').evaluate(img => img.decode());
+      assert.equal(await page.locator('.service').count(), 7);
+      assert.deepEqual((await page.locator('.service').allTextContents()).map(text => text.trim()).slice(1, 3),
+        ['Photographers', 'Reels Makers']);
+      assert.equal(await page.locator('.brand').count(), 1);
+      if (width >= 1366) {
+        assert.ok(await page.locator('.service-grid').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
+      }
+      assert.equal(await page.locator('nav').evaluate(el => getComputedStyle(el).position), width === 390 ? 'fixed' : 'static');
+      if (width === 390) {
+        assert.ok(await page.locator('nav').evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) <= 1));
+      }
+      await noOverflow(page);
+      await page.getByRole('button', { name: 'All services' }).click();
+      assert.equal(await page.locator('.category').count(), 7);
+      assert.deepEqual(await page.locator('.category-name').allTextContents().then(names => names.slice(1, 3)),
+        ['Photographers', 'Reels Makers']);
+      assert.equal(await page.locator('.category img').count(), 0);
+      assert.ok(await page.locator('.category-grid').evaluate((grid, mobile) => {
+        const visibleBottom = mobile ? document.querySelector('nav').getBoundingClientRect().top : innerHeight;
+        return grid.getBoundingClientRect().bottom <= visibleBottom;
+      }, width === 390));
+      await noOverflow(page);
+      await page.getByRole('button', { name: 'Makeup Artists' }).click();
+      await page.getByRole('button', { name: 'View profile' }).first().click();
+      const instagram = page.getByRole('link', { name: 'View Instagram' });
+      assert.equal(await instagram.textContent().then(text => text.trim()), '');
+      assert.equal(await instagram.locator('svg').count(), 1);
+      await page.getByRole('button', { name: 'Portfolio' }).click();
+      await page.locator('.gallery img').first().evaluate(img => img.decode());
+      await noOverflow(page);
+      assert.deepEqual(errors, []);
+      console.log(`PASS ${width}x${height}`);
+      await page.close();
+    }
+
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const phone = '600' + randomInt(1000000, 10000000);
+    await page.goto(base);
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
+    await page.getByRole('button', { name: 'Create your account' }).click();
+    await page.getByLabel('Full name').fill('Frontend Fixture');
+    await page.getByLabel('Mobile number').fill(phone);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page.getByLabel('OTP code').fill('1234');
+    await page.getByRole('button', { name: 'Verify & continue' }).click();
+    await page.getByText('The verification code is incorrect.').waitFor();
+    await page.getByLabel('OTP code').fill('5387');
+    await page.getByRole('button', { name: 'Verify & continue' }).click();
+    await page.getByLabel('Full name').fill('Updated Browser Fixture');
+    await page.getByRole('button', { name: 'Save profile' }).click();
+    await page.getByText('Profile updated', { exact: true }).waitFor();
+    const languageTrigger = page.locator('header .language summary');
+    await languageTrigger.focus();
+    await languageTrigger.press('Enter');
+    await languageTrigger.press('Escape');
+    assert.equal(await page.locator('header .language').evaluate(el => el.open), false);
+    await languageTrigger.press('ArrowDown');
+    assert.equal(await page.locator('header [data-language="English"]').evaluate(el => el === document.activeElement), true);
+    await page.locator('header [data-language="English"]').press('ArrowDown');
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/api/me') && response.request().method() === 'PUT' && response.ok()),
+      page.locator('header [data-language="Telugu"]').press('Enter')
+    ]);
+    await page.reload();
+    await page.getByRole('heading', { name: 'ప్రతి వేడుకను మీకు నచ్చినట్టు జరుపుకోండి' }).waitFor();
+    assert.equal(await page.locator('html').getAttribute('lang'), 'te');
+    assert.equal(await page.getByRole('button', { name: 'Makeup Artists', exact: true }).count(), 0);
+    await languageTrigger.click();
+    await page.locator('header [data-language="English"]').click();
+
+    await page.getByRole('button', { name: 'Reels Makers' }).click();
+    await page.getByRole('button', { name: 'View profile' }).first().click();
+    await page.getByRole('button', { name: /Save vendor/ }).click();
+    await page.getByText('Saved to wishlist', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Wishlist', exact: true }).click();
+    await page.getByRole('heading', { name: 'FrameRush Reels' }).waitFor();
+    await page.getByRole('button', { name: 'View profile' }).click();
+    await page.getByRole('button', { name: 'View packages' }).click();
+    await page.getByRole('button', { name: 'Select package' }).first().click();
+    await page.getByLabel('Event date').fill(randomInt(2100, 9900) + '-05-19');
+    await page.getByRole('button', { name: 'Check date' }).click();
+    await page.getByLabel('Event type').selectOption('Corporate Event');
+    await page.getByLabel('Venue / full event address').fill('Synthetic browser venue');
+    await page.getByRole('button', { name: 'Review booking' }).click();
+    await page.getByText('Corporate Event', { exact: false }).waitFor();
+    await page.getByRole('button', { name: 'Proceed to payment' }).click();
+    await page.getByRole('button', { name: /UPI/ }).click();
+    await page.getByRole('button', { name: /Simulate payment/ }).click();
+    await page.getByRole('button', { name: 'View confirmation' }).click();
+    await page.getByRole('heading', { name: 'Booking confirmed!' }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'Bookings', exact: true }).click();
+    await page.getByRole('heading', { name: 'FrameRush Reels' }).waitFor();
+    await page.getByText('Corporate Event', { exact: true }).waitFor();
+    console.log('PASS browser registration, OTP, profile, language, wishlist and booking');
+  } finally {
+    await browser.close();
+  }
+}
+
+async function noOverflow(page) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

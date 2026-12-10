@@ -1,0 +1,43 @@
+# ManaVeduka
+
+ManaVeduka runs an Express app and PostgreSQL 16 in Docker Compose. The local app is available at http://localhost:3000 and its database health check is at http://localhost:3000/health.
+
+## Local setup
+
+Install Docker Desktop with Compose v2.23 or newer. Create a local, ignored `.env` with `POSTGRES_PASSWORD` set. For the existing database volume, use the password already assigned to its database role. `POSTGRES_USER` and `POSTGRES_DB` default to `mana` and should match the existing volume. For a new volume, choose a local password.
+
+```sh
+docker compose up --build -d
+docker compose ps
+```
+
+Compose's local app uses development mode. Use fictional details and OTP `5387` to register or sign in. PostgreSQL stores profile changes, preferred language, saved vendors, and bookings. Vendor availability is checked by date and the database rejects competing bookings for the same vendor and date. Payments and vendor identities use sample data, and Instagram buttons currently link to Instagram's home page.
+
+## Live development
+
+```sh
+docker compose up --build --watch
+```
+
+Compose syncs frontend changes and the open browser reloads automatically. Express restarts after changes to backend code, schema, or catalog. Dependency changes rebuild the app image. For troubleshooting, run `docker compose logs -f app`. `docker compose down` stops the stack and retains its database volume. Reuse the same Compose project name to keep the same volume.
+
+## Production image
+
+```sh
+docker build -t manaveduka:production .
+```
+
+The image defaults to `NODE_ENV=production`. Supply PostgreSQL credentials from the deployment environment via `DATABASE_URL` or the standard `PG*` settings. Use `COOKIE_SECURE=true` on HTTPS deployments. The production image disables dummy OTP authentication and live reload. The repository currently provides local demo authentication only.
+
+## Tests
+
+Run `npm ci` and `npm test` with Node 22. Start an isolated development Compose stack or an equivalent test instance for the persistence tests. The suites create synthetic accounts and bookings in the database served by `TEST_BASE_URL`, which defaults to `http://localhost:3000`.
+
+```sh
+npm run test:integration
+npm install --no-save --package-lock=false playwright@1.58.2
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser smoke suite covers 1920×1080, 1366×768, 768×1024, and 390×844. GitHub Actions starts its own Compose stack and runs the catalog, integration, and Chromium suites.
