@@ -70,9 +70,33 @@ async function run() {
     await customer.getByText('Online booking will be available when this vendor adds packages.', { exact: true }).waitFor();
     assert.equal(await customer.getByText('Private Browser Owner', { exact: true }).count(), 0);
     assert.equal(await customer.getByText('Private Browser Address', { exact: true }).count(), 0);
+
+    await admin.getByRole('link', { name: 'Vendor directory' }).click();
+    await admin.waitForURL('**/admin/vendors');
+    await admin.getByLabel('Search by business name').fill(business);
+    await admin.getByRole('button', { name: 'Find listings' }).click();
+    await admin.getByRole('button', { name: business }).click();
+    await admin.getByLabel('Starting price (₹)').fill('5500');
+    await admin.getByLabel('Reason for edit').fill('Updated starting price.');
+    await admin.getByRole('button', { name: 'Save listing' }).click();
+    await admin.locator('.staff-success').getByText('Listing updated', { exact: true }).waitFor();
+    await admin.getByLabel('Reason for visibility change').fill('Business requested removal.');
+    await admin.getByRole('button', { name: 'Archive listing' }).click();
+    await admin.locator('.staff-success').getByText('Listing archived', { exact: true }).waitFor();
+    await customer.reload();
+    await customer.getByRole('button', { name: 'Reels Makers' }).click();
+    await customer.getByRole('heading', { name: 'FrameRush Reels' }).waitFor();
+    assert.equal(await customer.getByRole('heading', { name: business }).count(), 0);
+    await admin.getByLabel('Reason for visibility change').fill('Business resumed service.');
+    await admin.getByRole('button', { name: 'Restore listing' }).click();
+    await admin.locator('.staff-success').getByText('Listing restored', { exact: true }).waitFor();
+    await customer.reload();
+    await customer.getByRole('button', { name: 'Reels Makers' }).click();
+    const restored = customer.locator('.vendor-card').filter({ has: customer.getByRole('heading', { name: business }) });
+    await restored.getByText(/5,500/).waitFor();
     for (const page of [vendor, admin]) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    console.log('PASS browser vendor registration, draft, submission, admin approval, and public discovery');
+    console.log('PASS browser onboarding, review, directory edits, archive and restore');
   } finally {
     await browser.close();
   }

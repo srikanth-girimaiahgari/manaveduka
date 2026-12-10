@@ -57,3 +57,6 @@ CREATE TABLE IF NOT EXISTS vendor_review_events (
 
 CREATE INDEX IF NOT EXISTS vendor_review_events_account_idx
   ON vendor_review_events (account_id, id DESC);
+
+ALTER TABLE vendor_applications ADD COLUMN IF NOT EXISTS archived_at timestamptz;
+ALTER TABLE vendor_review_events ADD COLUMN IF NOT EXISTS action text NOT NULL DEFAULT 'status_changed';

@@ -21,6 +21,8 @@
 .application-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .application-list { list-style: none; padding-inline-start: 0; }
 .application-list li { margin-block: .5rem; }
+#admin-navigation a { color: var(--wine); font-weight: 650; }
+.listing-visibility { margin-block: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 @media (max-width: 600px) {
   .application-grid, .application-details { grid-template-columns: 1fr; }
 }

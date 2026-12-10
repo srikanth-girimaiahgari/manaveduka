@@ -13,8 +13,10 @@ const businessFields = [
 ];
 const statusLabels = {
   draft: 'Draft', submitted: 'Submitted', under_review: 'Under review', needs_info: 'Additional information required',
-  approved: 'Approved', rejected: 'Rejected', suspended: 'Suspended'
+  approved: 'Approved', rejected: 'Rejected', suspended: 'Suspended', archived: 'Archived'
 };
+const listingFields = businessFields.filter(([key]) => !['ownerName', 'phone', 'address', 'state', 'district'].includes(key));
+const auditLabels = { listing_edited: 'Listing updated', listing_archived: 'Listing archived', listing_restored: 'Listing restored' };
 const reviewActions = {
   submitted: { under_review: 'Start review', needs_info: 'Request more information', approved: 'Approve', rejected: 'Reject' },
   under_review: { needs_info: 'Request more information', approved: 'Approve', rejected: 'Reject' },
@@ -72,9 +74,9 @@ function businessControl([key, label, limit, type], value) {
   return labeled(label, control);
 }
 
-function profileValues(form) {
+function profileValues(form, fields = businessFields) {
   const data = new FormData(form);
-  const profile = Object.fromEntries(businessFields.map(([key, , , type]) => {
+  const profile = Object.fromEntries(fields.map(([key, , , type]) => {
     const value = data.get(key);
     if (key === 'portfolio' || key === 'serviceAreas') return [key, value.split('\n').map(item => item.trim()).filter(Boolean)];
     if (type === 'number') return [key, value === '' ? null : Number(value)];
@@ -82,6 +84,22 @@ function profileValues(form) {
   }));
   profile.categories = data.getAll('categories');
   return profile;
+}
+
+function categoryPicker(categories, selected = []) {
+  const group = node('fieldset', undefined, 'application-categories');
+  group.append(node('legend', 'Service categories'));
+  for (const category of categories) {
+    const input = node('input');
+    input.type = 'checkbox';
+    input.name = 'categories';
+    input.value = category;
+    input.checked = selected.includes(category);
+    const wrapper = node('label');
+    wrapper.append(input, node('span', category));
+    group.append(wrapper);
+  }
+  return group;
 }
 
 function detailsList(application) {
@@ -123,7 +141,7 @@ function reviewNote(application) {
 async function loadVendorApplication(notice) {
   const { application, categories } = await staffRequest('application');
   const section = node('section', undefined, 'staff-panel');
-  const status = application?.status ?? 'draft';
+  const status = application?.archived_at ? 'archived' : application?.status ?? 'draft';
   section.append(node('h2', 'Business application'), statusBadge(status));
   if (notice) section.append(node('p', notice, 'staff-success'));
   if (application?.review_note) section.append(reviewNote(application));
@@ -137,18 +155,7 @@ async function loadVendorApplication(notice) {
   const form = node('form');
   const grid = node('div', undefined, 'application-grid');
   grid.append(...businessFields.map(field => businessControl(field, application?.profile[field[0]])));
-  const services = node('fieldset', undefined, 'application-categories');
-  services.append(node('legend', 'Service categories'));
-  for (const category of categories) {
-    const checkbox = node('input');
-    checkbox.type = 'checkbox';
-    checkbox.name = 'categories';
-    checkbox.value = category;
-    checkbox.checked = application?.profile.categories.includes(category) ?? false;
-    const wrapper = node('label');
-    wrapper.append(checkbox, node('span', category));
-    services.append(wrapper);
-  }
+  const services = categoryPicker(categories, application?.profile.categories);
   const controls = node('div', undefined, 'actions');
   const save = node('button', 'Save draft', 'alt');
   const submit = node('button', 'Submit for review');
@@ -185,7 +192,7 @@ async function loadReviewQueue(status = 'submitted', after = 0, notice) {
   section.append(node('h2', 'Vendor applications'));
   if (notice) section.append(node('p', notice, 'staff-success'));
   const filter = node('select');
-  filter.append(...translatedOptions(Object.keys(statusLabels).filter(key => key !== 'draft'), statusLabels, status));
+  filter.append(...translatedOptions(Object.keys(statusLabels).filter(key => !['draft', 'archived'].includes(key)), statusLabels, status));
   filter.addEventListener('change', () => loadReviewQueue(filter.value).catch(error => showStaffError(error.message)));
   section.append(labeled('Application status', filter));
   const list = node('ul', undefined, 'application-list');
@@ -221,8 +228,8 @@ async function openReview(id, queue, after) {
   title.textContent = application.profile.businessName;
   const email = node('p');
   email.textContent = application.email;
-  section.append(back, title, statusBadge(application.status), email, detailsList(application));
-  const available = reviewActions[application.status];
+  section.append(back, title, statusBadge(application.archived_at ? 'archived' : application.status), email, detailsList(application));
+  const available = !application.archived_at && reviewActions[application.status];
   if (available) {
     const form = node('form');
     const action = node('select');
@@ -251,21 +258,137 @@ async function openReview(id, queue, after) {
     });
     section.append(form);
   }
-  if (history.length) {
-    const list = node('ol', undefined, 'application-history');
-    for (const item of history) {
-      const entry = node('li');
-      entry.append(node('strong', statusLabels[item.to_status]));
+  appendHistory(section, history);
+  writeWorkspace(section);
+}
+
+function appendHistory(section, history) {
+  if (!history.length) return;
+  const list = node('ol', undefined, 'application-history');
+  for (const item of history) {
+    const entry = node('li');
+    entry.append(node('strong', auditLabels[item.action] ?? statusLabels[item.to_status]));
+    if (item.note) {
       const note = node('p');
       note.textContent = item.note;
-      if (item.note) entry.append(note);
-      list.append(entry);
+      entry.append(note);
     }
-    section.append(node('h3', 'Application history'), list);
+    list.append(entry);
+  }
+  section.append(node('h3', 'Application history'), list);
+}
+
+async function loadVendorDirectory({ status = 'active', search = '', after = 0 } = {}) {
+  const data = await staffRequest('vendors?' + new URLSearchParams({ status, search, after }));
+  const section = node('section', undefined, 'staff-panel');
+  section.append(node('h2', 'Manage listings'));
+  const form = node('form', undefined, 'application-grid');
+  const name = node('input');
+  name.type = 'search';
+  name.maxLength = 120;
+  name.value = search;
+  const filter = node('select');
+  const labels = { active: 'Current listings', approved: 'Approved', suspended: 'Suspended', archived: 'Archived' };
+  filter.append(...translatedOptions(Object.keys(labels), labels, status));
+  const apply = node('button', 'Find listings');
+  const controls = node('div');
+  controls.append(apply);
+  form.append(labeled('Search by business name', name), labeled('Listing status', filter), controls);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    loadVendorDirectory({ status: filter.value, search: name.value }).catch(error => showStaffError(error.message));
+  });
+  section.append(form);
+
+  const list = node('ul', undefined, 'application-list');
+  for (const vendor of data.vendors) {
+    const item = node('li');
+    const button = node('button', undefined, 'alt');
+    button.type = 'button';
+    button.textContent = vendor.business_name;
+    button.addEventListener('click', () =>
+      openVendorListing(vendor.account_id, { status, search, after }).catch(error => showStaffError(error.message)));
+    item.append(button, statusBadge(vendor.archived_at ? 'archived' : vendor.status));
+    list.append(item);
+  }
+  section.append(data.vendors.length ? list : node('p', 'No listings match these filters.', 'muted'));
+  for (const [cursor, label] of [[data.next, 'Next page'], [after ? 0 : null, 'First page']]) {
+    if (cursor === null) continue;
+    const button = node('button', label, 'alt');
+    button.addEventListener('click', () => loadVendorDirectory({ status, search, after: cursor }).catch(error => showStaffError(error.message)));
+    section.append(button);
   }
   writeWorkspace(section);
 }
 
+async function openVendorListing(id, filters, notice) {
+  const { listing, categories, history } = await staffRequest(`vendors/${id}`);
+  const section = node('section', undefined, 'staff-panel');
+  const back = node('button', 'Back to vendor directory', 'alt');
+  back.addEventListener('click', () => loadVendorDirectory(filters).catch(error => showStaffError(error.message)));
+  const name = node('h2');
+  name.textContent = listing.profile.businessName;
+  section.append(back, name, statusBadge(listing.archived_at ? 'archived' : listing.status));
+  if (notice) section.append(node('p', notice, 'staff-success'));
+  if (listing.archived_at) {
+    section.append(detailsList(listing));
+  } else {
+    const form = node('form');
+    const grid = node('div', undefined, 'application-grid');
+    grid.append(...listingFields.map(field => businessControl(field, listing.profile[field[0]])));
+    const reason = node('textarea');
+    reason.maxLength = 700;
+    reason.required = true;
+    form.append(grid, categoryPicker(categories, listing.profile.categories), labeled('Reason for edit', reason),
+      node('button', 'Save listing'));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      updateListing(event.submitter, async () => {
+        await staffRequest(`vendors/${id}`, 'PUT', {
+          version: listing.version, profile: profileValues(form, listingFields), note: reason.value
+        });
+        await openVendorListing(id, filters, 'Listing updated');
+      });
+    });
+    section.append(form);
+  }
+
+  const form = node('form', undefined, 'listing-visibility');
+  const archived = Boolean(listing.archived_at);
+  const action = archived ? 'restore' : 'archive';
+  const message = archived ? 'Listing restored' : 'Listing archived';
+  const label = archived ? 'Restore listing' : 'Archive listing';
+  const note = node('textarea');
+  note.required = true;
+  note.maxLength = 700;
+  form.append(node('h3', label), node('p', archived ?
+    'Restoring returns the listing to its previous status.' : 'Archiving removes the listing from the marketplace. You can restore it later.'),
+  labeled('Reason for visibility change', note), node('button', label, 'alt'));
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    updateListing(event.submitter, async () => {
+      await staffRequest(`vendors/${id}/visibility`, 'POST', { action, version: listing.version, note: note.value });
+      await openVendorListing(id, filters, message);
+    });
+  });
+  section.append(form);
+  appendHistory(section, history);
+  writeWorkspace(section);
+}
+
+async function updateListing(button, task) {
+  button.disabled = true;
+  feedbackKey = undefined;
+  try {
+    await task();
+  } catch (error) {
+    showStaffError(error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function openStaffWorkspace(role) {
-  return role === 'vendor' ? loadVendorApplication() : loadReviewQueue();
+  if (role === 'vendor') return loadVendorApplication();
+  return isDirectory ? loadVendorDirectory() : loadReviewQueue();
 }

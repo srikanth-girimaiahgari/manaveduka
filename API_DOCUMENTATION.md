@@ -44,3 +44,14 @@ Invalid or expired sessions return 401. A valid session from the other role retu
 | POST /api/admin/applications/:id/review | Admin | Applies `decision` using `version` and optional `note`. Information requests, rejections and suspensions require a reason. |
 
 Stale edits or invalid state transitions return 409. The public catalog excludes account IDs, owner names, private addresses, phone numbers, account emails and review notes. Approved listings support discovery now. Their package booking and wishlist integration are planned for later milestones.
+
+## Vendor directory
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| GET /api/admin/vendors | Admin | Lists managed vendor listings with `status`, business-name `search`, and `after` cursor. |
+| GET /api/admin/vendors/:id | Admin | Reads editable public fields and recent listing history. |
+| PUT /api/admin/vendors/:id | Admin | Updates public `profile` fields using the current `version` and a required `note`. |
+| POST /api/admin/vendors/:id/visibility | Admin | Accepts `action` of archive or restore, the current `version`, and a required `note`. |
+
+Directory actions are audited. An archived listing stays out of public results. Restoring a previously suspended listing keeps it suspended. The static sample catalog is managed separately.

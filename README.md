@@ -15,6 +15,8 @@ Compose's local app uses development mode. Use fictional details and OTP `5387` 
 
 Local vendors can use **Become a partner**, create an account at `/vendor/register`, and login to complete their business application at `/vendor/onboarding`. Administrators sign in at `/admin/login` after a trusted operator provisions their account using [SECURITY.md](SECURITY.md). They review submissions from `/admin/dashboard`. Approved businesses appear in local category listings with profile details and starting prices. Packages for approved listings are a later milestone.
 
+The **Vendor directory** at `/admin/vendors` lets admins search approved and suspended listings, edit public business details, and archive or restore listings. Archiving removes an entry from marketplace discovery while retaining its history.
+
 ## Live development
 
 ```sh

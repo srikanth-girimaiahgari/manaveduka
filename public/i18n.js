@@ -270,7 +270,27 @@ const te = {
     "Become a partner": "భాగస్వామి అవ్వండి",
     "Approved vendor": "ఆమోదించిన సేవాదారు",
     "Vendors": "సేవాదారులు",
-    "Online booking will be available when this vendor adds packages.": "ఈ సేవాదారు ప్యాకేజీలు జోడించిన తర్వాత ఆన్‌లైన్ బుకింగ్ అందుబాటులో ఉంటుంది."
+    "Online booking will be available when this vendor adds packages.": "ఈ సేవాదారు ప్యాకేజీలు జోడించిన తర్వాత ఆన్‌లైన్ బుకింగ్ అందుబాటులో ఉంటుంది.",
+    "Vendor directory": "సేవాదారుల జాబితా",
+    "Manage listings": "సేవాదారుల నమోదులను నిర్వహించండి",
+    "Current listings": "ప్రస్తుత నమోదులు",
+    "Search by business name": "వ్యాపార పేరుతో వెతకండి",
+    "Listing status": "నమోదు స్థితి",
+    "Find listings": "నమోదులను వెతకండి",
+    "No listings match these filters.": "ఈ ఫిల్టర్లకు సరిపోయే నమోదులు లేవు.",
+    "Back to vendor directory": "సేవాదారుల జాబితాకు తిరిగి వెళ్లండి",
+    "Reason for edit": "మార్పుకు కారణం",
+    "Reason for visibility change": "కనిపించే స్థితి మార్పుకు కారణం",
+    "Save listing": "నమోదును సేవ్ చేయండి",
+    "Archive listing": "నమోదును ఆర్కైవ్ చేయండి",
+    "Restore listing": "నమోదును పునరుద్ధరించండి",
+    "Archived": "ఆర్కైవ్ చేయబడింది",
+    "Listing updated": "నమోదు నవీకరించబడింది",
+    "Listing archived": "నమోదు ఆర్కైవ్ చేయబడింది",
+    "Listing restored": "నమోదు పునరుద్ధరించబడింది",
+    "Archiving removes the listing from the marketplace. You can restore it later.": "ఆర్కైవ్ చేస్తే నమోదు మార్కెట్‌ప్లేస్‌లో కనిపించదు. తర్వాత పునరుద్ధరించవచ్చు.",
+    "Restoring returns the listing to its previous status.": "పునరుద్ధరిస్తే నమోదు మునుపటి స్థితికి వస్తుంది.",
+    "Check the listing details and provide a reason for the change.": "నమోదు వివరాలను తనిఖీ చేసి మార్పుకు కారణం ఇవ్వండి."
 };
 const en = Object.fromEntries(Object.keys(te).map(key => [key, key]));
 function tr(key) { return (lang === 'Telugu' ? te : en)[key] ?? key; }

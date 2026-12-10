@@ -10,7 +10,10 @@ const decisions = {
   suspended: ['approved']
 };
 const statuses = ['draft', 'submitted', 'under_review', 'needs_info', 'approved', 'rejected', 'suspended'];
-const applicationFields = 'account_id, profile, status, version, review_note, updated_at';
+const applicationFields = 'account_id, profile, status, version, review_note, updated_at, archived_at';
+const listingStates = ['approved', 'suspended'];
+const publicFields = ['businessName', 'city', 'serviceAreas', 'categories', 'description',
+  'startingPrice', 'experience', 'instagram', 'website', 'logo', 'portfolio'];
 const boundedString = (value, max) => typeof value === 'string' && value.trim().length <= max;
 
 function validLink(value) {
@@ -71,7 +74,7 @@ async function transition(db, { accountId, actorId, version, target, allowed, no
   const { rows: [application] } = await db.query(`
     WITH prior AS (
       SELECT account_id, status FROM vendor_applications
-      WHERE account_id = $1 AND version = $3 AND status = ANY($5::text[])
+      WHERE account_id = $1 AND version = $3 AND status = ANY($5::text[]) AND archived_at IS NULL
       FOR UPDATE
     ), changed AS (
       UPDATE vendor_applications a
@@ -130,7 +133,7 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
     if (status === 'draft' || !statuses.includes(status) || !versionNumber(after)) return error(res, 400, 'INVALID_APPLICATION');
     const { rows } = await db.query(`
       SELECT account_id, profile->>'businessName' AS business_name, status, updated_at
-      FROM vendor_applications WHERE status = $1 AND account_id > $2 ORDER BY account_id LIMIT 26
+      FROM vendor_applications WHERE status = $1 AND account_id > $2 AND archived_at IS NULL ORDER BY account_id LIMIT 26
     `, [status, after]);
     res.json({ applications: rows.slice(0, 25), next: rows.length === 26 ? rows[24].account_id : null });
   }));
@@ -142,7 +145,7 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
        JOIN staff_accounts a ON a.id = account_id WHERE account_id = $1 AND status <> 'draft'`, [id]);
     if (!application) return error(res, 404, 'APPLICATION_NOT_FOUND');
     const { rows: history } = await db.query(
-      'SELECT from_status, to_status, note, created_at FROM vendor_review_events WHERE account_id = $1 ORDER BY id DESC LIMIT 30',
+      'SELECT from_status, to_status, action, note, created_at FROM vendor_review_events WHERE account_id = $1 ORDER BY id DESC LIMIT 30',
       [id]);
     res.json({ application, history });
   }));
@@ -161,12 +164,107 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
     if (!application) return error(res, 409, 'APPLICATION_CHANGED');
     res.json(application);
   }));
+
+  app.get('/api/admin/vendors', route(async (req, res) => {
+    const status = req.query.status ?? 'active';
+    const after = Number(req.query.after ?? 0);
+    const search = req.query.search ?? '';
+    if (!['active', 'approved', 'suspended', 'archived'].includes(status) ||
+        !versionNumber(after) || !boundedString(search, 120)) return error(res, 400, 'INVALID_APPLICATION');
+    const { rows } = await db.query(`
+      SELECT account_id, profile->>'businessName' AS business_name, profile->>'city' AS city,
+             status, archived_at, updated_at
+      FROM vendor_applications
+      WHERE status = ANY($4::text[]) AND account_id > $1
+        AND CASE WHEN $2 = 'archived' THEN archived_at IS NOT NULL
+          ELSE archived_at IS NULL AND ($2 = 'active' OR status = $2) END
+        AND strpos(lower(profile->>'businessName'), lower($3)) > 0
+      ORDER BY account_id LIMIT 26
+    `, [after, status, search.trim(), listingStates]);
+    res.json({ vendors: rows.slice(0, 25), next: rows.length === 26 ? rows[24].account_id : null });
+  }));
+
+  app.get('/api/admin/vendors/:id', route(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!versionNumber(id) || id === 0) return error(res, 400, 'INVALID_APPLICATION');
+    const { rows: [listing] } = await db.query(
+      `SELECT ${applicationFields} FROM vendor_applications WHERE account_id = $1 AND status = ANY($2::text[])`,
+      [id, listingStates]);
+    if (!listing) return error(res, 404, 'APPLICATION_NOT_FOUND');
+    const { rows: history } = await db.query(
+      'SELECT from_status, to_status, action, note, created_at FROM vendor_review_events WHERE account_id = $1 ORDER BY id DESC LIMIT 30',
+      [id]);
+    res.json({ listing: { ...listing, profile: publicProfile(listing.profile) }, categories, history });
+  }));
+
+  app.put('/api/admin/vendors/:id', sameOrigin, route(async (req, res) => {
+    const id = Number(req.params.id);
+    const { version, profile, note } = req.body ?? {};
+    if (!validListingChange(id, version, note) || !profile || typeof profile !== 'object' ||
+        Array.isArray(profile) || !Object.keys(profile).length ||
+        Object.keys(profile).some(key => !publicFields.includes(key))) return error(res, 400, 'INVALID_LISTING_CHANGE');
+    const { rows: [current] } = await db.query(`
+      SELECT profile FROM vendor_applications
+      WHERE account_id = $1 AND version = $2 AND status = ANY($3::text[]) AND archived_at IS NULL
+    `, [id, version, listingStates]);
+    if (!current) return error(res, 409, 'APPLICATION_CHANGED');
+    const updatedProfile = normalizeProfile({ ...current.profile, ...profile });
+    if (!updatedProfile || !complete(updatedProfile)) return error(res, 400, 'INVALID_APPLICATION');
+    const updated = await manageListing(db, id, req.staff.account.id, version, 'edit', note.trim(), updatedProfile);
+    if (!updated) return error(res, 409, 'APPLICATION_CHANGED');
+    res.json(updated);
+  }));
+
+  app.post('/api/admin/vendors/:id/visibility', sameOrigin, route(async (req, res) => {
+    const id = Number(req.params.id);
+    const { action, version, note } = req.body ?? {};
+    if (!['archive', 'restore'].includes(action) || !validListingChange(id, version, note)) {
+      return error(res, 400, 'INVALID_LISTING_CHANGE');
+    }
+    const updated = await manageListing(db, id, req.staff.account.id, version, action, note.trim());
+    if (!updated) return error(res, 409, 'APPLICATION_CHANGED');
+    res.json(updated);
+  }));
+}
+
+function publicProfile(profile) {
+  return Object.fromEntries(publicFields.map(key => [key, profile[key]]));
+}
+
+function validListingChange(id, version, note) {
+  return versionNumber(id) && id > 0 && versionNumber(version) && version > 0 &&
+    boundedString(note, 700) && Boolean(note.trim());
+}
+
+async function manageListing(db, id, actor, version, action, note, profile = null) {
+  const { rows: [listing] } = await db.query(`
+    WITH changed AS (
+      UPDATE vendor_applications SET
+        profile = COALESCE($6::jsonb, profile),
+        archived_at = CASE $4 WHEN 'archive' THEN now() WHEN 'restore' THEN NULL ELSE archived_at END,
+        version = version + 1,
+        updated_at = now()
+      WHERE account_id = $1 AND version = $3 AND status = ANY($7::text[])
+        AND ((archived_at IS NOT NULL) = ($4 = 'restore'))
+      RETURNING account_id, status, archived_at, version
+    ), audit AS (
+      INSERT INTO vendor_review_events (account_id, actor_id, from_status, to_status, note, action)
+      SELECT account_id, $2,
+        CASE WHEN $4 = 'restore' THEN 'archived' ELSE status END,
+        CASE WHEN $4 = 'archive' THEN 'archived' ELSE status END, $5,
+        CASE $4 WHEN 'edit' THEN 'listing_edited' WHEN 'archive' THEN 'listing_archived' ELSE 'listing_restored' END
+      FROM changed
+    )
+    SELECT * FROM changed
+  `, [id, actor, version, action, note, profile, listingStates]);
+  return listing;
 }
 
 async function approvedListings(db) {
   const { rows } = await db.query(`
     SELECT listing_id, profile FROM vendor_applications
-    JOIN staff_accounts a ON a.id = account_id WHERE status = 'approved' AND a.active ORDER BY listing_id
+    JOIN staff_accounts a ON a.id = account_id
+    WHERE status = 'approved' AND archived_at IS NULL AND a.active ORDER BY listing_id
   `);
   return rows.flatMap(({ listing_id, profile }) => profile.categories.map(category => ({
     listingId: listing_id, category, name: profile.businessName, city: profile.city,

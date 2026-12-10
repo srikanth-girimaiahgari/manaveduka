@@ -1,5 +1,10 @@
 # Changelog
 
+## Vendor directory · Local review
+
+- Added admin listing search and filters, audited edits to public business fields, and reversible archive and restore.
+- Preserved vendor accounts, review history and the prior approval status across archiving.
+
 ## Milestone 3 · Local review
 
 - Added the vendor business application and the admin review queue, including requests for more information, approval, rejection, suspension and reactivation.

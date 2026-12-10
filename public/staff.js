@@ -1,9 +1,10 @@
 const [role, screen] = window.location.pathname.split('/').filter(Boolean);
-const isDashboard = screen === 'dashboard' || screen === 'onboarding';
+const isDirectory = role === 'admin' && screen === 'vendors';
+const isDashboard = screen === 'dashboard' || screen === 'onboarding' || isDirectory;
 const isRegistration = role === 'vendor' && screen === 'register';
 const title = role === 'vendor'
   ? (isDashboard ? 'Vendor dashboard' : isRegistration ? 'Create a vendor account' : 'Vendor sign in')
-  : (isDashboard ? 'Admin dashboard' : 'Admin sign in');
+  : (isDirectory ? 'Vendor directory' : isDashboard ? 'Admin dashboard' : 'Admin sign in');
 let lang = localStorage.getItem('mv_language') === 'Telugu' ? 'Telugu' : 'English';
 let feedbackKey;
 
@@ -17,6 +18,7 @@ const errors = {
   APPLICATION_CHANGED: 'This application changed. Refresh the page before trying again.',
   APPLICATION_NOT_FOUND: 'This application is no longer available.',
   INVALID_REVIEW: 'Choose a review action and provide a reason when required.',
+  INVALID_LISTING_CHANGE: 'Check the listing details and provide a reason for the change.',
   INVALID_CREDENTIALS: 'The email or password is incorrect.',
   TOO_MANY_ATTEMPTS: 'Too many sign-in attempts. Try again later.',
   INVALID_REGISTRATION: 'Enter a valid email and a password with at least 15 characters.',
@@ -68,6 +70,7 @@ if (isDashboard) {
   staffRequest('me').then(async account => {
     document.querySelector('#staff-email').textContent = account.email;
     document.querySelector('#staff-account').hidden = false;
+    if (role === 'admin') document.querySelector('#admin-navigation').hidden = false;
     await openStaffWorkspace(role);
   }).catch(error => {
     if (['SIGN_IN_REQUIRED', 'ROLE_REQUIRED'].includes(error.message)) window.location.replace(`/${role}/login`);

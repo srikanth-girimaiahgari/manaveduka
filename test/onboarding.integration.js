@@ -116,10 +116,43 @@ test('vendors own their applications and only approved listings become public', 
   }
   const suspended = (await review('suspended', approved.version, 200, 'Temporarily paused.')).json;
   assert.deepEqual(await published(), []);
-  await review('approved', suspended.version);
+  const reactivated = (await review('approved', suspended.version)).json;
   assert.equal((await published()).length, 2);
   const audit = await db.query('SELECT actor_id, to_status FROM vendor_review_events WHERE account_id = $1 ORDER BY id', [vendor.id]);
   assert.deepEqual(audit.rows.map(item => item.to_status),
     ['submitted', 'under_review', 'needs_info', 'submitted', 'rejected', 'submitted', 'approved', 'suspended', 'approved']);
   assert.equal(audit.rows.at(-1).actor_id, admin.id);
+
+  const directoryPath = `/api/admin/vendors/${vendor.id}`;
+  await request('/api/admin/vendors', 403, { cookie: vendor.cookie });
+  const directory = (await request('/api/admin/vendors?search=' + encodeURIComponent(key), 200, { cookie: admin.cookie })).json;
+  assert.deepEqual(directory.vendors.map(item => item.account_id), [vendor.id]);
+  const managed = (await request(directoryPath, 200, { cookie: admin.cookie })).json;
+  assert.equal(managed.listing.profile.ownerName, undefined);
+  const update = (profile, version, status = 200) => request(directoryPath, status, {
+    method: 'PUT', cookie: admin.cookie, body: { profile, version, note: 'Reviewed changes.' }
+  });
+  await update({ ownerName: 'Changed owner' }, reactivated.version, 400);
+  const edited = (await update({ startingPrice: 5500 }, reactivated.version)).json;
+  await update({ startingPrice: 6000 }, reactivated.version, 409);
+  assert.equal((await published())[0].startingPrice, 5500);
+  const visibility = (action, version, note, status = 200) => request(directoryPath + '/visibility', status, {
+    method: 'POST', cookie: admin.cookie, body: { action, version, note }
+  });
+  await visibility('archive', edited.version, '', 400);
+  const archived = (await visibility('archive', edited.version, 'Business stopped taking requests.')).json;
+  assert.ok(archived.archived_at);
+  assert.deepEqual(await published(), []);
+  await update({ startingPrice: 6000 }, archived.version, 409);
+  await review('suspended', archived.version, 409, 'Already archived');
+  const archivedList = (await request('/api/admin/vendors?status=archived', 200, { cookie: admin.cookie })).json;
+  assert.ok(archivedList.vendors.some(item => item.account_id === vendor.id));
+  const restored = (await visibility('restore', archived.version, 'Business reopened.')).json;
+  assert.equal(restored.archived_at, null);
+  assert.equal((await published()).length, 2);
+  const managementHistory = await db.query(
+    "SELECT actor_id, action FROM vendor_review_events WHERE account_id = $1 AND action <> 'status_changed' ORDER BY id",
+    [vendor.id]);
+  assert.deepEqual(managementHistory.rows.map(item => item.action), ['listing_edited', 'listing_archived', 'listing_restored']);
+  assert.ok(managementHistory.rows.every(item => item.actor_id === admin.id));
 });
