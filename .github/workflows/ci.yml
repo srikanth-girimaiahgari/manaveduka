@@ -1,7 +1,25 @@
-name: Integration and browser smoke tests
+name: ManaVeduka CI
 on: [push, pull_request]
 jobs:
-  test:
+  npm_build:
+    name: npm build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Validate JavaScript
+        run: npm run build
+      - name: Run catalog tests
+        run: npm test
+
+  docker_build:
+    name: Docker build and smoke tests
+    needs: npm_build
     runs-on: ubuntu-24.04
     env:
       POSTGRES_PASSWORD: ${{ github.run_id }}-ephemeral-ci
@@ -11,12 +29,16 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: docker compose up -d --build
-      - run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:3000/health
-      - run: npm run test:integration
-      - run: npm install --no-save --package-lock=false playwright@1.58.2
+      - name: Build app image
+        run: docker compose build app
+      - name: Start app and PostgreSQL
+        run: docker compose up -d --no-build
+      - name: Wait for the app to be ready
+        run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:3000/health
+      - name: Run backend integration tests
+        run: npm run test:integration
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright@1.58.2
       - name: Run browser smoke tests with runner Chrome
         run: |
           if ! chrome_path="$(command -v google-chrome)"; then
@@ -34,7 +56,28 @@ jobs:
             printf '::error::Browser smoke failed. %s %s\n' "$details" "$location"
             exit 1
           fi
-      - run: docker compose logs app
+      - name: Print container logs on failure
+        run: docker compose logs app
         if: failure()
-      - run: docker compose down
+      - name: Stop Compose services
+        run: docker compose down
         if: always()
+
+  post_actions:
+    name: Post actions
+    needs: [npm_build, docker_build]
+    if: always()
+    runs-on: ubuntu-24.04
+    env:
+      NPM_RESULT: ${{ needs.npm_build.result }}
+      DOCKER_RESULT: ${{ needs.docker_build.result }}
+    steps:
+      - name: Publish workflow summary
+        run: |
+          {
+            echo '## ManaVeduka CI'
+            echo '| Stage | Result |'
+            echo '| --- | --- |'
+            printf '| npm build | %s |\n' "$NPM_RESULT"
+            printf '| Docker build and smoke tests | %s |\n' "$DOCKER_RESULT"
+          } >> "$GITHUB_STEP_SUMMARY"

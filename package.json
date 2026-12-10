@@ -4,6 +4,7 @@
     "private": true,
     "scripts": {
         "start": "node server.js",
+        "build": "node --check server.js && node --check dev-reload.js && node --check public/app.js && node --check public/i18n.js && node --check public/photos.js && node --check public/dev-reload.js",
         "test": "node --test test/*.test.js",
         "test:integration": "node --test test/api.integration.js",
         "test:browser": "node test/frontend.smoke.js"

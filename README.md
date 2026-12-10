@@ -31,7 +31,7 @@ The image defaults to `NODE_ENV=production`. Supply PostgreSQL credentials from 
 
 ## Tests
 
-Run `npm ci` and `npm test` with Node 22. Start an isolated development Compose stack or an equivalent test instance for the persistence tests. The suites create synthetic accounts and bookings in the database served by `TEST_BASE_URL`, which defaults to `http://localhost:3000`.
+Run `npm ci`, `npm run build`, and `npm test` with Node 22. The npm build checks JavaScript syntax because Express serves the static frontend directly. Start an isolated development Compose stack or an equivalent test instance for the persistence tests. The suites create synthetic accounts and bookings in the database served by `TEST_BASE_URL`, which defaults to `http://localhost:3000`.
 
 ```sh
 npm run test:integration
@@ -40,4 +40,4 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser smoke suite covers 1920×1080, 1366×768, 768×1024, and 390×844. GitHub Actions starts its own Compose stack and runs the catalog, integration, and Chromium suites.
+The browser smoke suite covers 1920×1080, 1366×768, 768×1024, and 390×844. GitHub Actions shows three jobs. The npm job checks syntax and runs the catalog tests. The Docker job builds the image, runs integration and Chromium tests against Compose, and stops the services. The post-actions job reports both results in the run summary.
