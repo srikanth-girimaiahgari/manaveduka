@@ -13,6 +13,10 @@ test('Netlify preview contains the public catalog and no local database configur
   const read = name => fs.readFileSync(path.join(directory, name), 'utf8');
   assert.deepEqual(JSON.parse(read('preview-catalog.json')), catalog);
   assert.match(read('index.html'), /<meta name="manaveduka-preview" content="true">/);
+  assert.match(read('index.html'), /<title>Mana Veduka<\/title>/);
+  for (const asset of ['logo-primary.svg', 'logo-telugu.png', 'favicon.ico', 'app-icon.png']) {
+    assert.ok(fs.statSync(path.join(directory, 'assets', 'branding', asset)).size > 0);
+  }
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), /manaveduka-preview/);
   assert.equal(fs.existsSync(path.join(directory, '.env')), false);
   assert.equal(fs.existsSync(path.join(directory, 'server.js')), false);

@@ -364,8 +364,9 @@ function home() {
     ${serviceIcon(i)}<span>${t(name)}</span></button>`).join('');
   return `<section class="home-hero"><div class="hero-copy">
     <button class="location-link" onclick="go('location')" aria-label="${t('Your location')}">${icon(locationPin)} ${t(locationName)}, ${t('Telangana')} ▾</button>
-    ${heading('Make every event yours')}
-    <p>${t('Book local talent for birthdays, weddings, corporate events and everything in between.')}</p>
+    <p class="hero-tagline">${t('Discover. Book. Celebrate.')}</p>
+    ${heading('One Destination. Endless Celebrations.')}
+    <p>${t('Discover and book trusted local professionals for every celebration, all in one place.')}</p>
     <a href="#services" class="primary-link">${t('Explore services')} ↓</a>
     </div><div class="hero-media"><img class="hero-photo" src="/celebration-hero.jpg" width="1672" height="941" fetchpriority="high"
       alt="${t('A group celebrates while a creator films with a phone')}"></div></section>
@@ -531,14 +532,15 @@ function saveEvent(form) {
 
 function render() {
   document.documentElement.lang = lang === 'Telugu' ? 'te' : 'en';
-  document.title = tr('ManaVeduka');
+  document.title = tr('Mana Veduka');
   app.className = 'page-' + page;
   const nav = navItems.map(([target,label], i) =>
     `<button onclick="go('${target}')" ${page === target ? 'aria-current="page"' : ''}>
     ${icon(navIcons[i])}<span>${t(label)}</span></button>`).join('');
   app.innerHTML = `<header><div class="header-inner"><button class="brand" onclick="go('home')">
-    <span class="brand-mark">${icon('<path d="M12 19c-5-1-8-4-8-9 3 0 6 2 8 5 2-3 5-5 8-5 0 5-3 8-8 9Z"/><path d="M8 11c0-3 2-5 4-7 2 2 4 4 4 7"/>')}</span>
-    ${t('ManaVeduka')}</button>
+    <picture>${lang === 'English' ? '<source type="image/svg+xml" srcset="/assets/branding/logo-primary.svg">' : ''}
+      <img src="/assets/branding/${lang === 'Telugu' ? 'logo-telugu.png' : 'logo-transparent.png'}" alt="${t('Mana Veduka')}">
+    </picture></button>
     <nav aria-label="${t('Main navigation')}">${nav}</nav>
     ${languageMenu()}</div></header>
     <main>${navItems.some(([target]) => target === page) ? '' :

@@ -1,6 +1,6 @@
-# ManaVeduka
+# Mana Veduka
 
-ManaVeduka runs an Express app and PostgreSQL 16 in Docker Compose. The local app is available at http://localhost:3000 and its database health check is at http://localhost:3000/health.
+Mana Veduka is a celebration services marketplace. It runs an Express app and PostgreSQL 16 in Docker Compose. The local app is available at http://localhost:3000 and its database health check is at http://localhost:3000/health.
 
 ## Local setup
 
@@ -40,8 +40,15 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser smoke suite covers 1920×1080, 1366×768, 768×1024, and 390×844. GitHub Actions shows three jobs. The npm job checks syntax and runs the catalog tests. The Docker job builds the image, runs integration and Chromium tests against Compose, and stops the services. The post-actions job reports both results in the run summary.
+The browser suite covers desktop, tablet and mobile at the eight widths listed in [TESTING.md](TESTING.md). GitHub Actions validates npm, runs Compose integration and browser smoke tests, and reports both results.
 
 ## Netlify browsing preview
 
-Connect this repository to a Netlify project or run `netlify deploy --prod` from an authenticated Netlify CLI. The settings in `netlify.toml` run `npm run build:preview` and publish `dist/`, which contains the frontend and a static copy of the sample catalog. Visit the project's Netlify URL to browse services, vendors, portfolios, and packages. Use the local Docker app for sign-in and bookings. This deployment uses no database credentials and does not publish local customer data.
+The published Netlify site is a static browsing preview. Develop and test at localhost:3000. After explicit approval, `npm run build:preview` prepares `dist/` for manual publication. The preview has the public frontend and sample catalog. Sign-in and booking tests run on the local Docker app. See [DEPLOYMENT.md](DEPLOYMENT.md) for the release gate and dashboard settings.
+
+## Project documentation
+
+- [Roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md)
+- [Database schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md)
+- [Deployment](DEPLOYMENT.md), [security](SECURITY.md), and [testing](TESTING.md)
+- [Changelog](CHANGELOG.md)

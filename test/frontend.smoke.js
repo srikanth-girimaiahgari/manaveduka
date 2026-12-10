@@ -9,7 +9,8 @@ async function main() {
     ...(process.env.CHROME_PATH && { executablePath: process.env.CHROME_PATH })
   });
   try {
-    for (const [width, height] of [[1920,1080], [1366,768], [768,1024], [390,844]]) {
+    for (const [width, height] of [[1920,1080], [1440,900], [1366,768], [1024,768], [768,1024], [430,932], [390,844], [360,800]]) {
+      const mobile = width < 700;
       const page = await browser.newPage({ viewport: { width, height } });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -19,11 +20,18 @@ async function main() {
       assert.deepEqual((await page.locator('.service').allTextContents()).map(text => text.trim()).slice(1, 3),
         ['Photographers', 'Reels Makers']);
       assert.equal(await page.locator('.brand').count(), 1);
+      assert.equal(await page.title(), 'Mana Veduka');
+      const englishLogo = await page.locator('.brand img').evaluate(async img => {
+        await img.decode();
+        return new URL(img.currentSrc).pathname;
+      });
+      assert.equal(englishLogo, '/assets/branding/logo-primary.svg');
+      assert.equal(await page.getByRole('button', { name: 'Mana Veduka' }).count(), 1);
       if (width >= 1366) {
         assert.ok(await page.locator('.service-grid').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight));
       }
-      assert.equal(await page.locator('nav').evaluate(el => getComputedStyle(el).position), width === 390 ? 'fixed' : 'static');
-      if (width === 390) {
+      assert.equal(await page.locator('nav').evaluate(el => getComputedStyle(el).position), mobile ? 'fixed' : 'static');
+      if (mobile) {
         assert.ok(await page.locator('nav').evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) <= 1));
       }
       await noOverflow(page);
@@ -42,7 +50,7 @@ async function main() {
       assert.ok(await page.locator('.category-grid').evaluate((grid, mobile) => {
         const visibleBottom = mobile ? document.querySelector('nav').getBoundingClientRect().top : innerHeight;
         return grid.getBoundingClientRect().bottom <= visibleBottom;
-      }, width === 390));
+      }, mobile));
       await noOverflow(page);
       await page.getByRole('button', { name: 'Makeup Artists' }).click();
       await page.getByRole('button', { name: 'View profile' }).first().click();
@@ -86,7 +94,13 @@ async function main() {
       page.locator('header [data-language="Telugu"]').press('Enter')
     ]);
     await page.reload();
-    await page.getByRole('heading', { name: 'ప్రతి వేడుకను మీకు నచ్చినట్టు జరుపుకోండి' }).waitFor();
+    await page.getByRole('heading', { name: 'ఒకే చోట. ఎన్నో వేడుకలు.' }).waitFor();
+    const teluguLogo = await page.locator('.brand img').evaluate(async img => {
+      await img.decode();
+      return new URL(img.currentSrc).pathname;
+    });
+    assert.equal(teluguLogo, '/assets/branding/logo-telugu.png');
+    assert.equal(await page.title(), 'మన వేడుక');
     assert.equal(await page.locator('html').getAttribute('lang'), 'te');
     assert.equal(await page.getByRole('button', { name: 'Makeup Artists', exact: true }).count(), 0);
     await languageTrigger.click();
