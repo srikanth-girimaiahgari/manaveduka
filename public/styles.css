@@ -169,5 +169,5 @@ main > button + button { margin-inline-start: .35rem; margin-bottom: .35rem; }
 @media (min-width: 700px) and (max-width: 800px) {
   .header-inner, main { padding-inline: 1rem; }
   nav button { font-size: .9rem; padding-inline: .45rem; }
-  nav svg { width: 1rem; }
+  nav svg { display: none; }
 }
