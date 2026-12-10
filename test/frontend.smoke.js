@@ -27,6 +27,13 @@ async function main() {
         assert.ok(await page.locator('nav').evaluate(el => Math.abs(el.getBoundingClientRect().bottom - innerHeight) <= 1));
       }
       await noOverflow(page);
+      await page.getByRole('button', { name: 'Your location' }).click();
+      await page.getByRole('heading', { name: 'Popular locations' }).waitFor();
+      assert.equal(await page.getByRole('button', { name: 'Armoor', exact: true }).getAttribute('aria-pressed'), 'true');
+      await noOverflow(page);
+      await page.getByLabel('Other town or village').fill('Sample Town');
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await page.getByRole('button', { name: 'Your location' }).getByText('Sample Town', { exact: false }).waitFor();
       await page.getByRole('button', { name: 'All services' }).click();
       assert.equal(await page.locator('.category').count(), 7);
       assert.deepEqual(await page.locator('.category-name').allTextContents().then(names => names.slice(1, 3)),
@@ -116,6 +123,15 @@ async function main() {
 }
 
 async function noOverflow(page) {
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const overflow = await page.evaluate(() => {
+    const width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= innerWidth) return '';
+    const elements = [...document.querySelectorAll('#app *')].filter(element => {
+      const { left, right } = element.getBoundingClientRect();
+      return left < -1 || right > width + 1;
+    }).slice(0, 6).map(element => element.tagName + '.' + String(element.className));
+    return `${document.querySelector('#app').className} at ${innerWidth}px (scroll width ${document.documentElement.scrollWidth}): ${elements.join(', ')}`;
+  });
+  assert.ok(!overflow, 'Horizontal overflow: ' + overflow);
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

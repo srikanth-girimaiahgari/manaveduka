@@ -121,7 +121,17 @@ input, select { width: 100%; min-width: 0; display: block; margin-top: .25rem; p
 input[readonly] { background: #f7f0e9; }
 .budget { max-width: 19rem; }
 .location-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.page-login main, .page-otp main, .page-location main, .page-profile main,
+.page-location main { max-width: 1152px; }
+.page-location h1 { margin-bottom: clamp(1.15rem, 3vw, 2rem); font-size: clamp(1.9rem, 3.5vw, 3rem); }
+.location-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: clamp(1rem, 3vw, 2rem); align-items: start; }
+.location-panel { padding: clamp(1rem, 3vw, 1.8rem); border: 1px solid var(--line); border-radius: 1.25rem; background: var(--paper); }
+.location-panel h2, .location-custom label { margin: 0 0 1rem; font-size: 1.25rem; font-weight: 700; color: var(--deep-wine); }
+.location-choice { display: flex; align-items: center; gap: .6rem; min-height: 56px; padding: .65rem .8rem; text-align: start; line-height: 1.25; }
+.location-choice svg { flex: none; width: 1.1rem; height: 1.1rem; }
+.location-choice[aria-pressed="true"] { color: var(--wine); border-color: #dec0cf; background: #f8edf2; }
+.location-custom { background: #faf1f4; }
+.location-custom input { margin-top: .75rem; font-size: 1rem; font-weight: 400; }
+.page-login main, .page-otp main, .page-profile main,
 .page-availability main, .page-details main, .page-summary main, .page-payment main,
 .page-pay main, .page-success main, .page-confirmed main { max-width: 640px; }
 .page-profile form + button { margin-top: .8rem; }
@@ -147,6 +157,9 @@ main > button + button { margin-inline-start: .35rem; margin-bottom: .35rem; }
   nav button { flex-direction: column; gap: .2rem; padding: .35rem .12rem; font-size: .72rem; overflow-wrap: anywhere; }
   main { padding: 1rem 1rem calc(5rem + env(safe-area-inset-bottom)); }
   .home-hero, .vendor-intro { grid-template-columns: minmax(0, 1fr); }
+  .location-layout { grid-template-columns: minmax(0, 1fr); }
+  .location-grid { gap: .55rem; }
+  .location-choice { font-size: .88rem; }
   .home-hero { border-radius: 1.25rem; }
   .hero-copy { padding: 1rem 1.15rem; }
   .hero-copy h1 { font-size: clamp(2rem, 9vw, 2.8rem); }
@@ -169,5 +182,5 @@ main > button + button { margin-inline-start: .35rem; margin-bottom: .35rem; }
 @media (min-width: 700px) and (max-width: 800px) {
   .header-inner, main { padding-inline: 1rem; }
   nav button { font-size: .9rem; padding-inline: .45rem; }
-  nav svg { width: 1rem; }
+  nav svg { display: none; }
 }

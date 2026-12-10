@@ -13,6 +13,7 @@ const navIcons = [
   '<path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 00-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 000-7.8z"/>',
   '<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0116 0v2"/>'
 ];
+const locationPin = '<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>';
 const errors = {
   SIGN_IN_REQUIRED: 'Sign in to save your profile, wishlist, or booking.',
   AUTH_UNAVAILABLE: 'Authentication is unavailable in this environment.',
@@ -39,6 +40,8 @@ let vendor;
 let pkg;
 let profile;
 let demo = false;
+let preview = document.querySelector('meta[name="manaveduka-preview"]') !== null;
+const previewNotice = 'Public preview. Sign-in and bookings are available in the local app.';
 let demoOtp;
 let registration = true;
 let credentials = {};
@@ -72,10 +75,12 @@ function feedback(code, success = false) {
   element.scrollIntoView({ block: 'nearest' });
 }
 
-async function api(endpoint, method = 'GET', body) {
+const api = (endpoint, method, body) => requestJson('/api' + endpoint, method, body);
+
+async function requestJson(url, method = 'GET', body) {
   let response;
   try {
-    response = await fetch('/api' + endpoint, {
+    response = await fetch(url, {
       method, cache: 'no-store',
       ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     });
@@ -348,6 +353,7 @@ function summary() {
 }
 
 function authActions(target) {
+  if (preview) return `<p class="muted">${t(previewNotice)}</p>`;
   return `<p>${t(errors.SIGN_IN_REQUIRED)}</p>
     <button onclick="startAuth('${target}',false)">${t('Sign in')}</button>
     <button class="alt" onclick="startAuth('${target}',true)">${t('Create your account')}</button>`;
@@ -357,7 +363,7 @@ function home() {
   const items = categories.map((name, i) => `<button class="service alt" onclick="selectCategory(${i})" data-search="${t(name).toLowerCase()}">
     ${serviceIcon(i)}<span>${t(name)}</span></button>`).join('');
   return `<section class="home-hero"><div class="hero-copy">
-    <button class="location-link" onclick="go('location')" aria-label="${t('Your location')}">${icon('<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>')} ${t(locationName)}, ${t('Telangana')} ▾</button>
+    <button class="location-link" onclick="go('location')" aria-label="${t('Your location')}">${icon(locationPin)} ${t(locationName)}, ${t('Telangana')} ▾</button>
     ${heading('Make every event yours')}
     <p>${t('Book local talent for birthdays, weddings, corporate events and everything in between.')}</p>
     <a href="#services" class="primary-link">${t('Explore services')} ↓</a>
@@ -377,7 +383,7 @@ function vendorProfile() {
     <p>★ 4.8 (312 ${t('sample reviews')}) · ${t('Demo verified vendor')}</p>
     <p>${t(vendor.packages[1].description)}</p>
     <div class="actions">${button('View packages', 'packages')}
-    <button class="alt" onclick="saveVendor(this)">♡ ${t('Save vendor')}</button></div></div></div>
+    ${preview ? '' : `<button class="alt" onclick="saveVendor(this)">♡ ${t('Save vendor')}</button>`}</div></div></div>
     <section class="card"><h2>${t('About the team')}</h2>
     <p>${4 + catalog.indexOf(vendor) % 5} ${t('years of experience · Sample business')}</p>
     <p>${t('Languages: Telugu, Hindi, English')}<br>${t('Service areas: Armoor, Nizamabad and nearby villages')}</p>
@@ -398,11 +404,20 @@ function screen() {
     case 'home':
       return home();
     case 'location':
-      return heading('Select your location') + `<div class="location-grid">${towns.map((name, i) =>
-        `<button class="alt" onclick="saveLocation(towns[${i}],this)">${t(name)}</button>`).join('')}</div>
-        <form onsubmit="event.preventDefault();saveLocation(details(this).location,event.submitter)">
-        ${field('Other town or village', 'location', towns.includes(locationName) ? '' : locationName, 'required maxlength="120"')}
-        <button>${t('Continue')}</button></form>`;
+      return heading('Select your location') + `<div class="location-layout">
+        <section class="location-panel" aria-labelledby="popular-locations">
+          <h2 id="popular-locations">${t('Popular locations')}</h2>
+          <div class="location-grid">${towns.map((name, i) =>
+            `<button class="alt location-choice" aria-pressed="${name === locationName}" onclick="saveLocation(towns[${i}],this)">
+              ${icon(locationPin)}<span>${t(name)}</span>
+            </button>`).join('')}</div>
+        </section>
+        <form class="location-panel location-custom" onsubmit="event.preventDefault();saveLocation(details(this).location,event.submitter)">
+          ${field('Other town or village', 'location', towns.includes(locationName) ? '' : locationName,
+            `required maxlength="120" placeholder="${t('Enter your town or village')}"`)}
+          <button>${t('Continue')}</button>
+        </form>
+      </div>`;
     case 'categories':
       return heading('All services') + `<div class="category-grid">${categories.map((name, i) =>
         `<button class="alt category${name === 'Reels Makers' ? ' category-reels' : ''}" onclick="selectCategory(${i})">
@@ -430,9 +445,10 @@ function screen() {
         <p>${t('Amazing work and punctual service.')}</p></div><div class="card">${t('Sravani K.')} · ★★★★★
         <p>${t('The team delivered exactly what we discussed.')}</p></div>` + button('View packages', 'packages');
     case 'packages':
-      return heading('Choose your package') + `<div class="card-grid">${vendor.packages.map((item, index) =>
+      return heading('Choose your package') + (preview ? `<p class="muted">${t(previewNotice)}</p>` : '') +
+        `<div class="card-grid">${vendor.packages.map((item, index) =>
         `<article class="card"><h2>${t(item.name)}</h2><p class="price">${money(item.price)}</p><p>${t(item.description)}</p>
-        <button onclick="selectPackage(${index})">${t('Select package')}</button></article>`).join('')}</div>`;
+        ${preview ? '' : `<button onclick="selectPackage(${index})">${t('Select package')}</button>`}</article>`).join('')}</div>`;
     case 'availability':
       return heading('Check availability') + `<p>${t(pkg.name)} · ${money(pkg.price)}</p>
         <form onsubmit="event.preventDefault();checkAvailability(this,event.submitter)">
@@ -539,13 +555,18 @@ app.addEventListener('input', ({ target }) => target.setCustomValidity?.(''));
 async function initialize() {
   render();
   try {
-    const [config, vendors, account] = await Promise.all([
-      api('/config'), api('/vendors'), api('/me').catch(error => {
+    if (preview) {
+      catalog = await requestJson('/preview-catalog.json');
+      render();
+      return;
+    }
+    const [config, vendors] = await Promise.all([api('/config'), api('/vendors')]);
+    const account = config.preview ? undefined : await api('/me').catch(error => {
         if (error.message !== 'SIGN_IN_REQUIRED') throw error;
-      })
-    ]);
+    });
     catalog = vendors;
     demo = config.demo;
+    preview = config.preview === true;
     demoOtp = config.demoOtp;
     if (demo) enableLiveReload();
     profile = account;
