@@ -41,3 +41,7 @@ npm run test:browser
 ```
 
 The browser smoke suite covers 1920×1080, 1366×768, 768×1024, and 390×844. GitHub Actions shows three jobs. The npm job checks syntax and runs the catalog tests. The Docker job builds the image, runs integration and Chromium tests against Compose, and stops the services. The post-actions job reports both results in the run summary.
+
+## Netlify browsing preview
+
+Connect this repository to a Netlify project or run `netlify deploy --prod` from an authenticated Netlify CLI. The settings in `netlify.toml` run `npm run build:preview` and publish `dist/`, which contains the frontend and a static copy of the sample catalog. Visit the project's Netlify URL to browse services, vendors, portfolios, and packages. Use the local Docker app for sign-in and bookings. This deployment uses no database credentials and does not publish local customer data.

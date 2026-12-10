@@ -1,0 +1,16 @@
+[build]
+  command = "npm run build:preview"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[[redirects]]
+  from = "/api/config"
+  to = "/preview-config.json"
+  status = 200
+
+[[redirects]]
+  from = "/api/vendors"
+  to = "/preview-catalog.json"
+  status = 200
