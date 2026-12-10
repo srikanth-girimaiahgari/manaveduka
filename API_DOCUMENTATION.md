@@ -17,4 +17,16 @@ Express accepts same-origin JSON requests. Errors follow `{"error":"CODE"}`. Loc
 | GET /api/bookings | Customer | Returns the current customer's booking history. |
 | POST /api/bookings | Customer | Accepts `vendor`, `package`, `date`, `time`, `address`, and optional contact and event fields. The server calculates the simulated price. A vendor-date conflict returns 409. |
 
-Authentication failures return 401, invalid inputs normally return 400, and production-mode demo sign-in returns 503. Vendor and admin APIs are planned for later milestones.
+Authentication failures return 401, invalid inputs normally return 400, and production-mode demo sign-in returns 503.
+
+## Staff portal APIs
+
+`{role}` is either `vendor` or `admin`. These routes use the `mv_staff` cookie. The role is determined by the endpoint and database account, and an account's reported identity always comes from its session.
+
+| Method and path | Access | Purpose |
+| --- | --- | --- |
+| POST /api/{role}/login | Public | Accepts email and password for the named portal, and issues its staff cookie. |
+| GET /api/{role}/me | Matching staff role | Returns the signed-in account's ID, email and role. |
+| POST /api/{role}/logout | Matching staff role | Revokes the session and clears its cookie. |
+
+Invalid or expired sessions return 401. A valid session from the other role returns 403. A login that exceeds the rate limit returns 429 with a Retry-After header. Staff pages live at `/{role}/login` and `/{role}/dashboard`. The dashboard checks the same database-backed role before it serves HTML. Vendor onboarding and admin workflows are later milestones.

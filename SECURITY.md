@@ -6,9 +6,24 @@
 - Session cookies are HTTP-only, SameSite Strict and expire after 24 hours. Enable the Secure flag for HTTPS. PostgreSQL stores token hashes. Logout revokes the active session.
 - Customer endpoints derive identity from the session. Parameterized SQL scopes profile, wishlist and booking access to the authenticated customer. Server-side validation checks booking dates, contacts, and catalog packages.
 - The Netlify preview artifact contains only public assets and the sample catalog. Keep credentials and customer data outside Git and deployment artifacts.
+- Vendor and admin accounts use salted scrypt password hashes. The work parameters are N=32768, r=8 and p=3. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- Staff sessions use an independent hashed token and HTTP-only, SameSite Strict cookie. HTTPS-only cookies are enforced in production. Vendor sessions expire after eight hours, admin sessions after two. Disabled accounts cannot use existing sessions. Password login is limited to 15 attempts per source IP and portal per 15-minute window, enforced in PostgreSQL.
+- Staff role and identity come from the database on every protected request. Both dashboard pages and API routes enforce the expected role. The staff account endpoint returns only the signed-in account.
 
-## Next milestones
+## Provision vendor and admin accounts
 
-Add backend role and ownership enforcement, restricted admin provisioning, rate limits and session lifecycle tests. Keep verification documents private and restrict access to assigned reviewers. Add audit records with actor, action and reason for sensitive admin operations. Review retention, monitoring, incident response and backups before hosting customer data.
+Use the local machine or a trusted operator shell with access to the app container. Start the app first so the additive schema is installed. Inject a unique password through standard input. The command accepts passwords of at least 15 characters with a maximum of 256 UTF-8 bytes. It creates a new account and refuses to overwrite an existing one.
+
+In PowerShell 7:
+
+```powershell
+Read-Host 'Password for this new account' -MaskInput | docker compose exec -T app node scripts/provision-staff.js admin '<admin-email>'
+```
+
+Use the same command with `vendor` for a vendor test account. Sign in at `/admin/login` or `/vendor/login`. Share credentials through an approved private channel. There are no seeded staff accounts or public staff registration endpoints.
+
+## Before public staff access
+
+Configure trusted proxies only for the actual hosting topology so rate limiting identifies clients correctly. Add administrative audit records, session and limiter retention, password recovery, and MFA. Keep verification documents private and restrict access to assigned reviewers as onboarding is implemented.
 
 OTP provider selection, administrator MFA, live payment configuration, media access policies and legal terms are release decisions. There are no public administrative credentials.

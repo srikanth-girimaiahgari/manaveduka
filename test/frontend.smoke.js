@@ -66,6 +66,20 @@ async function main() {
     }
 
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(base + '/vendor/dashboard');
+    await page.waitForURL('**/vendor/login');
+    await page.getByRole('heading', { name: 'Vendor sign in' }).waitFor();
+    await page.getByLabel('Email address').fill('unknown-browser@example.invalid');
+    await page.getByLabel('Password').fill('A fictional browser password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('alert').getByText('The email or password is incorrect.').waitFor();
+    await page.goto(base + '/admin/dashboard');
+    await page.waitForURL('**/admin/login');
+    await page.getByRole('heading', { name: 'Admin sign in' }).waitFor();
+    await page.getByLabel('Preferred language').selectOption('Telugu');
+    await page.getByRole('heading', { name: 'నిర్వాహక ప్రవేశం' }).waitFor();
+    await noOverflow(page);
+    await page.getByLabel('ఇష్టమైన భాష').selectOption('English');
     const phone = '600' + randomInt(1000000, 10000000);
     await page.goto(base);
     await page.getByRole('button', { name: 'Profile', exact: true }).click();

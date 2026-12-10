@@ -1,0 +1,7 @@
+.staff-language { margin-inline-start: auto; }
+.staff-language select { width: auto; border-radius: 999px; }
+.staff-main { max-width: 540px; padding-block-start: clamp(2rem, 7vw, 6rem); }
+.staff-panel { padding: clamp(1.25rem, 4vw, 2rem); border-radius: 1.15rem; border: 1px solid var(--line); background: var(--paper); }
+.staff-panel h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); margin-bottom: 1rem; }
+.staff-feedback { padding: .65rem .8rem; background: #ffe8ea; color: #651527; border-radius: .65rem; }
+#staff-email { font-weight: 650; }

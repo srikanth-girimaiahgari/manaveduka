@@ -192,7 +192,17 @@ const te = {
     "UPI":  "యూపీఐ",
     "Priya R.":  "ప్రియ ఆర్.",
     "Sravani K.":  "శ్రావణి కె.",
-    "Sign out":  "ఖాతా నుండి నిష్క్రమించండి"
+    "Sign out":  "ఖాతా నుండి నిష్క్రమించండి",
+    "Vendor sign in": "సేవాదారు ప్రవేశం",
+    "Admin sign in": "నిర్వాహక ప్రవేశం",
+    "Vendor dashboard": "సేవాదారు డ్యాష్‌బోర్డ్",
+    "Admin dashboard": "నిర్వాహక డ్యాష్‌బోర్డ్",
+    "Password": "పాస్‌వర్డ్",
+    "Signed-in account": "ప్రవేశించిన ఖాతా",
+    "The email or password is incorrect.": "ఈమెయిల్ లేదా పాస్‌వర్డ్ తప్పుగా ఉంది.",
+    "Too many sign-in attempts. Try again later.": "ప్రవేశ ప్రయత్నాలు ఎక్కువయ్యాయి. కొంతసేపు తర్వాత మళ్లీ ప్రయత్నించండి.",
+    "Sign in again to continue.": "కొనసాగడానికి మళ్లీ ప్రవేశించండి.",
+    "This account cannot access this portal.": "ఈ ఖాతాకు ఈ పోర్టల్‌లో ప్రవేశం లేదు."
 };
 const en = Object.fromEntries(Object.keys(te).map(key => [key, key]));
 function tr(key) { return (lang === 'Telugu' ? te : en)[key] ?? key; }

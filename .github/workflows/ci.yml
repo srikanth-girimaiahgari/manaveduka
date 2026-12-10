@@ -37,6 +37,8 @@ jobs:
         run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:3000/health
       - name: Run backend integration tests
         run: npm run test:integration
+      - name: Verify staff roles and sessions
+        run: docker compose exec -T app node - < test/staff.integration.js
       - name: Install Playwright
         run: npm install --no-save --package-lock=false playwright@1.58.2
       - name: Run browser smoke tests with runner Chrome

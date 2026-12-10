@@ -20,4 +20,6 @@ test('Netlify preview contains the public catalog and no local database configur
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), /manaveduka-preview/);
   assert.equal(fs.existsSync(path.join(directory, '.env')), false);
   assert.equal(fs.existsSync(path.join(directory, 'server.js')), false);
+  assert.equal(fs.existsSync(path.join(directory, 'staff.html')), false);
+  assert.equal(fs.existsSync(path.join(directory, 'scripts', 'provision-staff.js')), false);
 });

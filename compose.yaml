@@ -43,6 +43,18 @@ services:
         - action: sync+restart
           path: ./dev-reload.js
           target: /app/dev-reload.js
+        - action: sync+restart
+          path: ./staff-credentials.js
+          target: /app/staff-credentials.js
+        - action: sync+restart
+          path: ./staff-routes.js
+          target: /app/staff-routes.js
+        - action: sync
+          path: ./staff.html
+          target: /app/staff.html
+        - action: sync
+          path: ./scripts/provision-staff.js
+          target: /app/scripts/provision-staff.js
         - action: rebuild
           path: ./package.json
         - action: rebuild

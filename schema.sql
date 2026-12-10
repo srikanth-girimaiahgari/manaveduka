@@ -7,3 +7,25 @@ ALTER TABLE bookings
   ADD COLUMN IF NOT EXISTS customer_name text,
   ADD COLUMN IF NOT EXISTS contact_phone text,
   ADD COLUMN IF NOT EXISTS event_type text;
+
+CREATE TABLE IF NOT EXISTS staff_accounts (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  role text NOT NULL CHECK (role IN ('vendor', 'admin')),
+  email text NOT NULL CHECK (email = lower(email)),
+  password_hash text NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (role, email)
+);
+
+CREATE TABLE IF NOT EXISTS staff_sessions (
+  token text PRIMARY KEY,
+  account_id integer NOT NULL REFERENCES staff_accounts(id),
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS staff_login_limits (
+  scope text PRIMARY KEY,
+  attempts integer NOT NULL,
+  reset_at timestamptz NOT NULL
+);
