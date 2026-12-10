@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { randomUUID } = require('node:crypto');
+const { randomInt, randomUUID } = require('node:crypto');
 const { chromium } = require('playwright');
 
 const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
@@ -71,11 +71,34 @@ async function run() {
     assert.equal(await customer.getByText('Private Browser Owner', { exact: true }).count(), 0);
     assert.equal(await customer.getByText('Private Browser Address', { exact: true }).count(), 0);
 
+    await vendor.getByLabel('Online package price (₹)').fill('6500');
+    await vendor.getByLabel('Portfolio links (one per line)').fill('https://example.invalid/recent-work.jpg');
+    await vendor.getByRole('button', { name: 'Save listing' }).click();
+    await vendor.getByText('Listing updated', { exact: true }).waitFor();
+    await vendor.getByRole('link', { name: 'Availability calendar' }).click();
+    const dateInput = vendor.locator('.staff-calendar-grid button').first();
+    const date = await dateInput.getAttribute('aria-label');
+    await dateInput.click();
+    await vendor.getByRole('status').getByText('Date blocked.', { exact: true }).waitFor();
+    assert.equal(await vendor.getByRole('button', { name: date, exact: true }).getAttribute('aria-pressed'), 'true');
+    await customer.reload();
+    await customer.getByRole('button', { name: 'Reels Makers' }).click();
+    await listing.getByRole('button', { name: 'View profile' }).click();
+    assert.equal(await customer.locator('.listing-work img').getAttribute('src'), 'https://example.invalid/recent-work.jpg');
+    await customer.getByRole('button', { name: 'View packages' }).click();
+    await customer.getByRole('button', { name: 'Select package' }).click();
+    await customer.getByLabel('Event date').fill(date);
+    await customer.getByRole('button', { name: 'Check date' }).click();
+    await customer.getByText('This vendor is unavailable on that date. Choose another date.', { exact: true }).waitFor();
+
     await admin.getByRole('link', { name: 'Vendor directory' }).click();
     await admin.waitForURL('**/admin/vendors');
     await admin.getByLabel('Search by business name').fill(business);
     await admin.getByRole('button', { name: 'Find listings' }).click();
     await admin.getByRole('button', { name: business }).click();
+    await admin.locator('.staff-calendar-panel summary').click();
+    await admin.locator('.staff-calendar-grid [data-state="blocked"]').waitFor();
+    assert.equal(await admin.locator('.staff-calendar-grid button').count(), 0);
     await admin.getByLabel('Starting price (₹)').fill('5500');
     await admin.getByLabel('Reason for edit').fill('Updated starting price.');
     await admin.getByRole('button', { name: 'Save listing' }).click();
@@ -94,9 +117,33 @@ async function run() {
     await customer.getByRole('button', { name: 'Reels Makers' }).click();
     const restored = customer.locator('.vendor-card').filter({ has: customer.getByRole('heading', { name: business }) });
     await restored.getByText(/5,500/).waitFor();
+
+    await vendor.reload();
+    await vendor.getByRole('button', { name: date, exact: true }).click();
+    await vendor.getByRole('status').getByText('Date reopened.', { exact: true }).waitFor();
+    const phone = '600' + randomInt(1000000, 10000000);
+    const login = await customer.request.post(base + '/api/login', {
+      data: { phone, name: 'Booking Browser Fixture', otp: '5387' }
+    });
+    assert.ok(login.ok());
+    await customer.reload();
+    await customer.getByRole('button', { name: 'Reels Makers' }).click();
+    await restored.getByRole('button', { name: 'View profile' }).click();
+    await customer.getByRole('button', { name: 'View packages' }).click();
+    await customer.getByRole('button', { name: 'Select package' }).click();
+    await customer.getByLabel('Event date').fill(date);
+    await customer.getByRole('button', { name: 'Check date' }).click();
+    await customer.getByLabel('Event type').selectOption('Birthday');
+    await customer.getByLabel('Venue / full event address').fill('Browser fixture venue');
+    await customer.getByRole('button', { name: 'Review booking' }).click();
+    await customer.getByRole('button', { name: 'Confirm booking', exact: true }).click();
+    await customer.getByRole('heading', { name: 'Booking confirmed!' }).waitFor();
+    await vendor.reload();
+    await vendor.getByText('Booking details', { exact: true }).click();
+    await vendor.getByText('Browser fixture venue', { exact: true }).waitFor();
     for (const page of [vendor, admin]) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    console.log('PASS browser onboarding, review, directory edits, archive and restore');
+    console.log('PASS browser onboarding, vendor editing, calendar, customer booking and admin moderation');
   } finally {
     await browser.close();
   }

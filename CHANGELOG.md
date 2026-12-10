@@ -1,5 +1,11 @@
 # Changelog
 
+## Vendor and admin dashboards
+
+- Approved vendors can maintain business details, portfolio links, fixed-price booking, and monthly availability.
+- Checkout and date blocking are coordinated in PostgreSQL to prevent scheduling conflicts. Confirmed bookings and customer contact details are visible in the owning vendor's calendar.
+- Administrators see listing counts and can inspect availability from the vendor directory. GitHub Actions exercises both dashboards in Chrome.
+
 ## Vendor directory · Local review
 
 - Added admin listing search and filters, audited edits to public business fields, and reversible archive and restore.

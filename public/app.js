@@ -24,7 +24,8 @@ const errors = {
   INVALID_VENDOR: 'This vendor could not be found.',
   INVALID_DATE: 'Enter a valid date and time.',
   INVALID_BOOKING: 'Check the date, time, contact details and event address.',
-  DATE_UNAVAILABLE: 'This vendor is already booked on that date. Choose another date.',
+  DATE_UNAVAILABLE: 'This vendor is unavailable on that date. Choose another date.',
+  PRICE_CHANGED: 'The package price changed. Refresh the page to see the latest price.',
   INVALID_REQUEST: 'The request could not be read. Please try again.',
   SERVER_ERROR: 'The server could not complete your request. Please try again.',
   NETWORK: 'Could not reach the server. Check your connection and try again.'
@@ -313,7 +314,7 @@ async function signOut(control) {
 async function saveVendor(control) {
   if (!profile) return startAuth('vendor', false);
   return perform(control, async () => {
-    await api('/wishlist', 'POST', { vendor: vendor.name });
+    await api('/wishlist', 'POST', { vendor: vendor.listingId ? 'listing:' + vendor.listingId : vendor.name });
     feedback('Saved to wishlist', true);
   });
 }
@@ -322,17 +323,20 @@ async function checkAvailability(form, control) {
   const values = details(form);
   Object.assign(event, values);
   return perform(control, async () => {
-    const result = await api('/availability?' + new URLSearchParams({ vendor: vendor.name, date: event.date }));
+    const key = vendor.listingId ? 'listing:' + vendor.listingId : vendor.name;
+    const result = await api('/availability?' + new URLSearchParams({ vendor: key, date: event.date }));
     if (!result.available) throw Error('DATE_UNAVAILABLE');
     go('details');
   });
 }
 
 async function completeBooking(control) {
-  if (!profile) return startAuth('pay', false);
+  const next = vendor.listingId ? 'summary' : 'pay';
+  if (!profile) return startAuth(next, false);
   return perform(control, async () => {
-    booking = await api('/bookings', 'POST', { ...event, vendor: vendor.name, package: pkg.name });
-    go('success');
+    const key = vendor.listingId ? 'listing:' + vendor.listingId : vendor.name;
+    booking = await api('/bookings', 'POST', { ...event, vendor: key, package: pkg.name, price: pkg.price });
+    go(vendor.listingId ? 'confirmed' : 'success');
   });
 }
 
@@ -346,11 +350,11 @@ function options(values, selected) {
 }
 
 function summary() {
-  const fee = Math.round(pkg.price * .01);
+  const fee = vendor.listingId ? 0 : Math.round(pkg.price * .01);
   return `<div class="card"><h2>${esc(vendor.name)}</h2><p>${t(pkg.name)}</p>
     <p>${t('Customer:')} ${esc(event.customerName)}<br>${t('Contact:')} +91 ${esc(event.contactPhone)}</p>
     <p>${esc(event.date)} · ${esc(event.time)}<br>${esc(event.address)}<br>${t(event.eventType)}</p>
-    <hr><p>${t('Package')} · ${money(pkg.price)}</p><p>${t('Convenience fee')} · ${money(fee)}</p>
+    <hr><p>${t('Package')} · ${money(pkg.price)}</p>${vendor.listingId ? '' : `<p>${t('Convenience fee')} · ${money(fee)}</p>`}
     <h3>${t('Total')} · ${money(pkg.price + fee)}</h3></div>`;
 }
 
@@ -381,17 +385,22 @@ function home() {
 function approvedProfile() {
   const links = [
     [vendor.instagram, 'View Instagram'], [vendor.website, 'Website link'],
-    [vendor.logo, 'Business logo link'], ...vendor.portfolio.map((url, i) => [url, 'Portfolio', i + 1])
-  ].filter(([url]) => url).map(([url, label, number]) =>
-    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t(label)}${number ? ' ' + number : ''}</a>`).join('');
+    [vendor.logo, 'Business logo link']
+  ].filter(([url]) => url).map(([url, label]) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t(label)}</a>`).join('');
+  const work = vendor.portfolio.map(url => `<a class="listing-work" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+    <img src="${esc(url)}" alt="${t('View portfolio item')}" loading="lazy" referrerpolicy="no-referrer">
+    <span>${t('View portfolio item')}</span></a>`).join('');
   return `<section class="card"><div class="row">${vendorLogo(vendor)}<div><h1>${esc(vendor.name)}</h1>
     <p>${t('Approved vendor')} · ${esc(vendor.city)}</p></div></div>
     <p>${esc(vendor.description)}</p>
     <p>${t('Service locations')} · ${esc(vendor.serviceAreas.join(', '))}</p>
     <p>${t('Years of experience')} · ${vendor.experience}</p>
     <p class="price">${money(vendor.startingPrice)} ${t('onwards')}</p>
-    <p class="muted">${t('Online booking will be available when this vendor adds packages.')}</p>
-    ${links ? `<div class="actions">${links}</div>` : ''}</section>`;
+    ${vendor.packages.length ? button('View packages', 'packages') :
+      `<p class="muted">${t('Online booking will be available when this vendor adds packages.')}</p>`}
+    <div class="actions">${links}<button class="alt" onclick="saveVendor(this)">${t('Save to wishlist')}</button></div>
+    ${work ? `<h2>${t('Recent work')}</h2><div class="gallery">${work}</div>` : ''}</section>`;
 }
 
 function vendorProfile() {
@@ -468,7 +477,7 @@ function screen() {
     case 'packages':
       return heading('Choose your package') + (preview ? `<p class="muted">${t(previewNotice)}</p>` : '') +
         `<div class="card-grid">${vendor.packages.map((item, index) =>
-        `<article class="card"><h2>${t(item.name)}</h2><p class="price">${money(item.price)}</p><p>${t(item.description)}</p>
+        `<article class="card"><h2>${t(item.name)}</h2><p class="price">${money(item.price)}</p><p>${vendor.listingId ? esc(item.description) : t(item.description)}</p>
         ${preview ? '' : `<button onclick="selectPackage(${index})">${t('Select package')}</button>`}</article>`).join('')}</div>`;
     case 'availability':
       return heading('Check availability') + `<p>${t(pkg.name)} · ${money(pkg.price)}</p>
@@ -487,6 +496,9 @@ function screen() {
         ${field('Venue / full event address', 'address', event.address, 'required maxlength="500"')}
         <button>${t('Review booking')}</button></form>`;
     case 'summary':
+      if (vendor.listingId) return heading('Booking summary') + summary() +
+        `<p>${t('Arrange payment directly with the vendor.')}</p>` +
+        (profile ? `<button onclick="completeBooking(this)">${t('Confirm booking')}</button>` : authActions('summary'));
       return heading('Booking summary') + summary() + button('Proceed to payment', 'payment');
     case 'payment':
       return heading('Choose payment method') + ['UPI', 'Debit / Credit card', 'Net banking', 'Pay advance'].map((method, i) =>
@@ -507,7 +519,9 @@ function screen() {
         <p>MV-${item.id} · ${money(item.total)}</p></article>`).join('')}</div>` +
         (bookings.length ? '' : `<p>${t('No bookings yet.')}</p>`) : authActions('bookings'));
     case 'wishlist': {
-      const items = catalog.filter(item => saved.includes(item.category + '|' + item.name));
+      const items = catalog.filter((item, index) => item.listingId
+        ? saved.includes('listing:' + item.listingId) && catalog.findIndex(v => v.listingId === item.listingId) === index
+        : saved.includes(item.category + '|' + item.name));
       return heading('Wishlist') + (profile ? `<div class="card-grid">${items.map(item =>
         `<article class="card"><div class="row">${vendorLogo(item)}<h2>${esc(item.name)}</h2></div>
         <button onclick="selectVendor(${catalog.indexOf(item)})">${t('View profile')}</button></article>`).join('')}</div>` +

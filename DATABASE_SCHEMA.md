@@ -15,3 +15,7 @@
 The sample vendor catalog resides in `catalog.json`. Express executes the idempotent statements in `schema.sql` at startup. Milestone 3 adds the two vendor tables and indexes. Profile details are validated before storage. Writes use versions to prevent stale saves and competing decisions. Workflow transitions and their history entries are committed in one statement. The existing customer tables and rows are preserved.
 
 For future migrations, preserve existing rows and volumes. Test additive changes on an isolated database and against a snapshot of an older schema. Review data backfills, uniqueness validation and restore plans before any production migration. Planned entities and sequencing are in [ROADMAP.md](ROADMAP.md).
+
+## Vendor availability and reservations
+
+`vendor_blocked_dates` stores one row per vendor account and blocked day. Booking and calendar writes share a lock on the associated vendor application, so a confirmed booking and a date block are mutually exclusive. Onboarded bookings use the stable listing identifier in `bookings.vendor`, with the booking-time display name stored in `bookings.vendor_name`. Earlier reservations still resolve through their original names.

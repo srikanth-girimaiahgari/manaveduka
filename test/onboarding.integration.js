@@ -26,10 +26,18 @@ test('vendors own their applications and only approved listings become public', 
   const key = randomBytes(8).toString('hex');
   const password = randomBytes(24).toString('base64url');
   const ids = [];
+  let customerId;
   const testScopes = ['vendor', 'admin'].flatMap(role =>
     ['127.0.0.1', '::ffff:127.0.0.1'].map(ip => hash(`${role}|${ip}`)));
   t.after(async () => {
     try {
+      if (customerId) {
+        await db.query('DELETE FROM bookings WHERE customer_id = $1', [customerId]);
+        await db.query('DELETE FROM wishlist WHERE customer_id = $1', [customerId]);
+        await db.query('DELETE FROM sessions WHERE customer_id = $1', [customerId]);
+        await db.query('DELETE FROM customers WHERE id = $1', [customerId]);
+      }
+      await db.query('DELETE FROM vendor_blocked_dates WHERE account_id = ANY($1::integer[])', [ids]);
       await db.query('DELETE FROM vendor_review_events WHERE account_id = ANY($1::integer[])', [ids]);
       await db.query('DELETE FROM vendor_applications WHERE account_id = ANY($1::integer[])', [ids]);
       await db.query('DELETE FROM staff_sessions WHERE account_id = ANY($1::integer[])', [ids]);
@@ -155,4 +163,63 @@ test('vendors own their applications and only approved listings become public', 
     [vendor.id]);
   assert.deepEqual(managementHistory.rows.map(item => item.action), ['listing_edited', 'listing_archived', 'listing_restored']);
   assert.ok(managementHistory.rows.every(item => item.actor_id === admin.id));
+
+  const editOwn = (cookie, version, status) => request('/api/vendor/listing', status, {
+    method: 'PUT', cookie, body: {
+      version, profile: { ...profile, businessName: businessName + ' Studio', onlinePrice: 6500,
+        portfolio: ['https://example.invalid/latest.jpg'] }
+    }
+  });
+  await editOwn(second.cookie, restored.version, 409);
+  await editOwn(vendor.cookie, edited.version, 409);
+  await editOwn(vendor.cookie, restored.version, 200);
+  const updatedCatalog = (await request('/api/vendors', 200)).json;
+  const updatedListing = updatedCatalog.find(item => item.listingId === listings[0].listingId);
+  assert.equal(updatedListing.name, businessName + ' Studio');
+  assert.deepEqual(updatedListing.portfolio, ['https://example.invalid/latest.jpg']);
+  assert.equal(updatedListing.packages[0].price, 6500);
+  const overview = (await request('/api/admin/overview', 200, { cookie: admin.cookie })).json;
+  assert.ok(overview.live >= 1);
+  await request('/api/admin/overview', 403, { cookie: vendor.cookie });
+
+  const token = randomBytes(32).toString('hex');
+  const { rows: [customer] } = await db.query(
+    "INSERT INTO customers (phone, name) VALUES ($1, 'Calendar Fixture') RETURNING id", ['fixture-' + key]);
+  customerId = customer.id;
+  await db.query('INSERT INTO sessions (token, customer_id) VALUES ($1, $2)', [hash(token), customerId]);
+  const cookie = 'mv_session=' + token;
+  const vendorKey = 'listing:' + updatedListing.listingId;
+  const date = new Date(Date.now() + 86400000 * 30).toISOString().slice(0, 10);
+  const raceDate = new Date(Date.now() + 86400000 * 31).toISOString().slice(0, 10);
+  const availability = date => '/api/availability?' + new URLSearchParams({ vendor: vendorKey, date });
+  const calendar = '/api/vendor/calendar';
+  const changeDate = (date, blocked, status, account = vendor) =>
+    request(calendar, status, { method: 'PUT', cookie: account.cookie, body: { date, blocked } });
+  const book = (date, price, status) => request('/api/bookings', status, {
+    method: 'POST', cookie, body: { vendor: vendorKey, package: updatedListing.packages[0].name, price, date,
+      time: '10:00', address: 'Fixture Address', contactPhone: '6000000000', eventType: 'Birthday' }
+  });
+  await request(calendar, 404, { cookie: second.cookie });
+  await request(calendar + '?month=2027-13', 400, { cookie: vendor.cookie });
+  await changeDate('2024-02-30', true, 400);
+  await changeDate(date, true, 409, second);
+  await changeDate(date, true, 200);
+  assert.equal((await request(availability(date), 200)).json.available, false);
+  await book(date, 6500, 409);
+  await changeDate(date, false, 200);
+  assert.equal((await request(availability(date), 200)).json.available, true);
+  await book(date, 6400, 409);
+  const booking = (await book(date, 6500, 201)).json;
+  assert.equal(booking.total, 6500);
+  assert.equal(booking.vendor, updatedListing.name);
+  await changeDate(date, true, 409);
+  const month = '?month=' + date.slice(0, 7);
+  const ownCalendar = (await request(calendar + month, 200, { cookie: vendor.cookie })).json;
+  assert.equal(ownCalendar.days.find(day => day.booking_id === booking.id).address, 'Fixture Address');
+  const adminCalendar = (await request(directoryPath + '/calendar' + month, 200, { cookie: admin.cookie })).json;
+  assert.equal(adminCalendar.days.find(day => day.booking_id === booking.id).address, null);
+  const race = await Promise.all([book(raceDate, 6500, [201, 409]), changeDate(raceDate, true, [200, 409])]);
+  assert.equal(race.filter(result => result.status === 409).length, 1);
+  await request('/api/wishlist', 200, { method: 'POST', cookie, body: { vendor: vendorKey } });
+  assert.deepEqual((await request('/api/wishlist', 200, { cookie })).json, [vendorKey]);
 });

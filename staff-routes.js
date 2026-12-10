@@ -132,7 +132,7 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
     app.get(`/${role}`, (req, res) => res.redirect(`/${role}/dashboard`));
     app.get(`/${role}/login`, sendPortal);
     const dashboardRoutes = [`/${role}/dashboard`];
-    if (role === 'vendor') dashboardRoutes.push('/vendor/onboarding');
+    if (role === 'vendor') dashboardRoutes.push('/vendor/onboarding', '/vendor/calendar');
     else dashboardRoutes.push('/admin/vendors');
     app.get(dashboardRoutes, route(async (req, res) => {
       res.set('Cache-Control', 'no-store');

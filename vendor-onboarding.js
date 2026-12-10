@@ -1,4 +1,12 @@
 const catalog = require('./catalog.json');
+const listingKey = /^listing:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const onlinePackage = 'Standard event package';
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
+const validDate = value => {
+  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === value;
+};
 
 const categories = [...new Set(catalog.map(item => item.category))];
 const editable = ['draft', 'needs_info', 'rejected'];
@@ -13,7 +21,7 @@ const statuses = ['draft', 'submitted', 'under_review', 'needs_info', 'approved'
 const applicationFields = 'account_id, profile, status, version, review_note, updated_at, archived_at';
 const listingStates = ['approved', 'suspended'];
 const publicFields = ['businessName', 'city', 'serviceAreas', 'categories', 'description',
-  'startingPrice', 'experience', 'instagram', 'website', 'logo', 'portfolio'];
+  'startingPrice', 'onlinePrice', 'experience', 'instagram', 'website', 'logo', 'portfolio'];
 const boundedString = (value, max) => typeof value === 'string' && value.trim().length <= max;
 
 function validLink(value) {
@@ -52,11 +60,12 @@ function normalizeProfile(input) {
     if (!Array.isArray(array) || array.length > max || !array.every(valid)) return null;
     clean[name] = [...new Set(array.map(item => item.trim()))];
   }
-  for (const [name, max] of [['experience', 100], ['startingPrice', 100000000]]) {
+  for (const [name, max] of [['experience', 100], ['startingPrice', 100000000], ['onlinePrice', 100000000]]) {
     const value = input[name] ?? null;
     if (value !== null && (!Number.isInteger(value) || value < 0 || value > max)) return null;
     clean[name] = value;
   }
+  if (clean.onlinePrice !== null && (!clean.onlinePrice || clean.onlinePrice < (clean.startingPrice ?? 0))) return null;
   return clean;
 }
 
@@ -124,8 +133,59 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
       if (!updated) return error(res, 409, 'APPLICATION_CHANGED');
       res.json(updated);
     }));
+    app.put('/api/vendor/listing', sameOrigin, route(async (req, res) => {
+      const { version, profile } = req.body ?? {};
+      if (!versionNumber(version) || version === 0) return error(res, 400, 'INVALID_APPLICATION');
+      const clean = normalizeProfile(profile);
+      if (!clean || !complete(clean)) return error(res, 400, 'INVALID_APPLICATION');
+      const id = req.staff.account.id;
+      const updated = await manageListing(db, id, id, version, 'vendor_edit', '', clean);
+      if (!updated) return error(res, 409, 'APPLICATION_CHANGED');
+      res.json(updated);
+    }));
+    app.get('/api/vendor/calendar', route((req, res) =>
+      sendCalendar(db, req, res, error, req.staff.account.id)));
+    app.put('/api/vendor/calendar', sameOrigin, route(async (req, res) => {
+      const { date, blocked } = req.body ?? {};
+      if (!validDate(date) || date < today() || typeof blocked !== 'boolean') {
+        return error(res, 400, 'INVALID_CALENDAR');
+      }
+      const id = req.staff.account.id;
+      const result = await withCalendarTransaction(db, async client => {
+        const { rows: [listing] } = await client.query(`
+          SELECT listing_id FROM vendor_applications
+          WHERE account_id = $1 AND status = 'approved' AND archived_at IS NULL FOR UPDATE
+        `, [id]);
+        if (!listing) return 'APPLICATION_CHANGED';
+        const booked = await client.query('SELECT 1 FROM bookings WHERE vendor = $1 AND event_date = $2',
+          ['listing:' + listing.listing_id, date]);
+        if (booked.rowCount) return 'DATE_UNAVAILABLE';
+        await client.query(blocked
+          ? 'INSERT INTO vendor_blocked_dates (account_id, event_date) VALUES ($1, $2) ON CONFLICT DO NOTHING'
+          : 'DELETE FROM vendor_blocked_dates WHERE account_id = $1 AND event_date = $2', [id, date]);
+        return null;
+      });
+      if (result) return error(res, 409, result);
+      res.json({ date, blocked });
+    }));
     return;
   }
+
+  app.get('/api/admin/overview', route(async (req, res) => {
+    const { rows: [counts] } = await db.query(`
+      SELECT count(*) FILTER (WHERE status IN ('submitted', 'under_review') AND archived_at IS NULL)::int AS review,
+        count(*) FILTER (WHERE status = 'approved' AND archived_at IS NULL AND a.active)::int AS live,
+        count(*) FILTER (WHERE status = 'suspended' AND archived_at IS NULL)::int AS suspended,
+        count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived
+      FROM vendor_applications JOIN staff_accounts a ON a.id = account_id
+    `);
+    res.json(counts);
+  }));
+  app.get('/api/admin/vendors/:id/calendar', route((req, res) => {
+    const id = Number(req.params.id);
+    if (!versionNumber(id) || id === 0) return error(res, 400, 'INVALID_APPLICATION');
+    return sendCalendar(db, req, res, error, id);
+  }));
 
   app.get('/api/admin/applications', route(async (req, res) => {
     const status = req.query.status ?? 'submitted';
@@ -252,11 +312,12 @@ async function manageListing(db, id, actor, version, action, note, profile = nul
       SELECT account_id, $2,
         CASE WHEN $4 = 'restore' THEN 'archived' ELSE status END,
         CASE WHEN $4 = 'archive' THEN 'archived' ELSE status END, $5,
-        CASE $4 WHEN 'edit' THEN 'listing_edited' WHEN 'archive' THEN 'listing_archived' ELSE 'listing_restored' END
+        CASE $4 WHEN 'edit' THEN 'listing_edited' WHEN 'vendor_edit' THEN 'vendor_listing_edited'
+          WHEN 'archive' THEN 'listing_archived' ELSE 'listing_restored' END
       FROM changed
     )
     SELECT * FROM changed
-  `, [id, actor, version, action, note, profile, listingStates]);
+  `, [id, actor, version, action, note, profile, action === 'vendor_edit' ? ['approved'] : listingStates]);
   return listing;
 }
 
@@ -270,8 +331,64 @@ async function approvedListings(db) {
     listingId: listing_id, category, name: profile.businessName, city: profile.city,
     serviceAreas: profile.serviceAreas, description: profile.description, startingPrice: profile.startingPrice,
     experience: profile.experience, instagram: profile.instagram, website: profile.website,
-    logo: profile.logo, portfolio: profile.portfolio
+    logo: profile.logo, portfolio: profile.portfolio,
+    packages: profile.onlinePrice ? [{ name: onlinePackage, price: profile.onlinePrice, description: profile.description }] : []
   })));
 }
 
-module.exports = { registerVendorOnboarding, approvedListings };
+async function withCalendarTransaction(db, run) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await run(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function sendCalendar(db, req, res, error, id) {
+  const month = req.query.month ?? today().slice(0, 7);
+  const start = typeof month === 'string' && month + '-01';
+  if (!validDate(start)) return error(res, 400, 'INVALID_CALENDAR');
+  const { rows: [listing] } = await db.query(`
+    SELECT listing_id FROM vendor_applications WHERE account_id = $1 AND status IN ('approved', 'suspended')
+  `, [id]);
+  if (!listing) return error(res, 404, 'APPLICATION_NOT_FOUND');
+  const vendorView = req.staff.account.role === 'vendor';
+  const { rows: days } = await db.query(`
+    SELECT event_date::text AS date, 'blocked' AS state, NULL::integer AS booking_id, NULL::text AS event_time,
+      NULL::text AS event_type, NULL::text AS customer_name, NULL::text AS contact_phone, NULL::text AS address
+    FROM vendor_blocked_dates
+    WHERE account_id = $1 AND event_date >= $3::date AND event_date < $3::date + interval '1 month'
+    UNION ALL
+    SELECT event_date::text, 'booked', id, event_time::text, event_type,
+      CASE WHEN $4 THEN customer_name END, CASE WHEN $4 THEN contact_phone END, CASE WHEN $4 THEN address END
+    FROM bookings
+    WHERE vendor = $2 AND event_date >= $3::date AND event_date < $3::date + interval '1 month'
+    ORDER BY date
+  `, [id, 'listing:' + listing.listing_id, start, vendorView]);
+  res.json({ month, today: today(), days });
+}
+
+async function findBookableVendor(db, key, lock = false) {
+  if (typeof key !== 'string') return null;
+  if (!listingKey.test(key)) return catalog.find(item => item.name === key);
+  const { rows: [listing] } = await db.query(`
+    SELECT account_id, profile FROM vendor_applications
+    JOIN staff_accounts a ON a.id = account_id
+    WHERE listing_id = $1 AND status = 'approved' AND archived_at IS NULL AND a.active
+    ${lock ? 'FOR UPDATE OF vendor_applications' : ''}
+  `, [key.slice(8)]);
+  if (!listing) return null;
+  return {
+    accountId: listing.account_id, name: listing.profile.businessName,
+    packages: listing.profile.onlinePrice ? [{ name: onlinePackage, price: listing.profile.onlinePrice }] : []
+  };
+}
+
+module.exports = { registerVendorOnboarding, approvedListings, withCalendarTransaction, findBookableVendor, validDate, today };

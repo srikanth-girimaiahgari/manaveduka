@@ -195,3 +195,5 @@ main > button + button { margin-inline-start: .35rem; margin-bottom: .35rem; }
 @media (max-width: 380px) {
   .category { padding-block: .45rem; }
 }
+.listing-work { display: grid; gap: .35rem; min-width: 0; color: var(--wine); }
+.listing-work img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: .75rem; background: #f7e9ee; }

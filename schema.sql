@@ -60,3 +60,12 @@ CREATE INDEX IF NOT EXISTS vendor_review_events_account_idx
 
 ALTER TABLE vendor_applications ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 ALTER TABLE vendor_review_events ADD COLUMN IF NOT EXISTS action text NOT NULL DEFAULT 'status_changed';
+
+ALTER TABLE bookings
+  ADD COLUMN IF NOT EXISTS vendor_name text;
+
+CREATE TABLE IF NOT EXISTS vendor_blocked_dates (
+  account_id integer NOT NULL REFERENCES vendor_applications(account_id),
+  event_date date NOT NULL,
+  PRIMARY KEY (account_id, event_date)
+);

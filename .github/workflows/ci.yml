@@ -60,6 +60,15 @@ jobs:
             printf '::error::Browser smoke failed. %s %s\n' "$details" "$location"
             exit 1
           fi
+      - name: Verify vendor and admin dashboards in Chrome
+        run: |
+          export CHROME_PATH="$(command -v google-chrome)"
+          export TEST_ONBOARDING_ADMIN_EMAIL="dashboard-$GITHUB_RUN_ID@example.invalid"
+          TEST_ONBOARDING_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$TEST_ONBOARDING_ADMIN_PASSWORD"
+          export TEST_ONBOARDING_ADMIN_PASSWORD
+          printf '%s\n' "$TEST_ONBOARDING_ADMIN_PASSWORD" | docker compose exec -T app node scripts/provision-staff.js admin "$TEST_ONBOARDING_ADMIN_EMAIL"
+          node test/onboarding.browser.js
       - name: Print container logs on failure
         run: docker compose logs app
         if: failure()

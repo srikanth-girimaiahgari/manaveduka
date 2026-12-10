@@ -55,3 +55,10 @@ Stale edits or invalid state transitions return 409. The public catalog excludes
 | POST /api/admin/vendors/:id/visibility | Admin | Accepts `action` of archive or restore, the current `version`, and a required `note`. |
 
 Directory actions are audited. An archived listing stays out of public results. Restoring a previously suspended listing keeps it suspended. The static sample catalog is managed separately.
+
+## Vendor dashboard and availability
+
+- `PUT /api/vendor/listing` accepts a complete `profile` and current `version` for the signed-in vendor's approved listing. Optional `onlinePrice` must be a whole-rupee fixed price at least as high as `startingPrice`. Vendor edits are logged.
+- `GET /api/vendor/calendar?month=YYYY-MM` returns the month's blocks and reservations for the signed-in vendor. `PUT /api/vendor/calendar` accepts `{ date, blocked }`. A reserved date returns `409 DATE_UNAVAILABLE`.
+- `GET /api/admin/overview` returns review, live, suspended, and archived counts. `GET /api/admin/vendors/:id/calendar?month=YYYY-MM` returns the listing calendar without customer contact details.
+- Use `listing:<listingId>` as the vendor key for wishlist, availability, and booking requests for an onboarded vendor. A booking also includes the displayed package `price`. If the vendor changes it before booking, checkout returns `409 PRICE_CHANGED`. Sample catalog requests still use their existing vendor names.

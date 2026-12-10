@@ -292,5 +292,36 @@ const te = {
     "Restoring returns the listing to its previous status.": "పునరుద్ధరిస్తే నమోదు మునుపటి స్థితికి వస్తుంది.",
     "Check the listing details and provide a reason for the change.": "నమోదు వివరాలను తనిఖీ చేసి మార్పుకు కారణం ఇవ్వండి."
 };
+Object.assign(te, {
+  "Business profile": "వ్యాపార వివరాలు",
+  "Edit business profile": "వ్యాపార వివరాలను సవరించండి",
+  "Online package price (₹)": "ఆన్‌లైన్ ప్యాకేజీ ధర (₹)",
+  "Set a fixed package price to accept bookings with payment arranged directly. Leave it blank to disable new bookings.": "నేరుగా చెల్లించే బుకింగ్‌ల కోసం స్థిరమైన ప్యాకేజీ ధరను నమోదు చేయండి. కొత్త బుకింగ్‌లను నిలిపివేయడానికి ఖాళీగా ఉంచండి.",
+  "Add up to eight HTTPS image links. Put your newest work first.": "గరిష్ఠంగా ఎనిమిది HTTPS చిత్ర లింకులను జోడించండి. తాజా పనిని ముందుగా ఉంచండి.",
+  "View portfolio item": "పోర్ట్‌ఫోలియో అంశాన్ని చూడండి",
+  "Updated by vendor": "సేవాదారు సవరించారు",
+  "Awaiting review": "సమీక్ష కోసం వేచి ఉన్నాయి",
+  "Live listings": "ప్రచురిత సేవలు",
+  "Availability calendar": "లభ్యత క్యాలెండర్",
+  "Calendar month": "క్యాలెండర్ నెల",
+  "Show month": "నెలను చూపించండి",
+  "Open": "అందుబాటులో ఉంది",
+  "Blocked": "అందుబాటులో లేదు",
+  "Booked": "బుక్ అయింది",
+  "Date blocked.": "తేదీని నిలిపివేశారు.",
+  "Date reopened.": "తేదీ మళ్లీ అందుబాటులో ఉంది.",
+  "Select a date to block or reopen it. Confirmed bookings stay reserved.": "తేదీ లభ్యతను మార్చడానికి దాన్ని ఎంచుకోండి. నిర్ధారించిన బుకింగ్‌ల తేదీలు రిజర్వ్‌లో ఉంటాయి.",
+  "Confirmed bookings": "నిర్ధారించిన బుకింగ్‌లు",
+  "Booking details": "బుకింగ్ వివరాలు",
+  "No bookings this month.": "ఈ నెలలో బుకింగ్‌లు లేవు.",
+  "Availability opens after your listing is approved.": "మీ సేవ ఆమోదం పొందిన తర్వాత క్యాలెండర్ అందుబాటులోకి వస్తుంది.",
+  "Choose a valid month or a date today or later.": "సరైన నెలను లేదా ఈ రోజు నుంచి ఒక తేదీని ఎంచుకోండి.",
+  "This date already has a booking.": "ఈ తేదీకి ఇప్పటికే బుకింగ్ ఉంది.",
+  "This vendor is unavailable on that date. Choose another date.": "ఆ తేదీన ఈ సేవాదారు అందుబాటులో లేరు. మరో తేదీని ఎంచుకోండి.",
+  "Standard event package": "ప్రామాణిక ఈవెంట్ ప్యాకేజీ",
+  "Arrange payment directly with the vendor.": "చెల్లింపు కోసం సేవాదారుతో నేరుగా మాట్లాడండి.",
+  "Confirm booking": "బుకింగ్ నిర్ధారించండి",
+  "The package price changed. Refresh the page to see the latest price.": "ప్యాకేజీ ధర మారింది. తాజా ధరను చూడటానికి పేజీని రిఫ్రెష్ చేయండి."
+});
 const en = Object.fromEntries(Object.keys(te).map(key => [key, key]));
 function tr(key) { return (lang === 'Telugu' ? te : en)[key] ?? key; }

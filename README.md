@@ -56,3 +56,11 @@ The published Netlify site is a static browsing preview. Develop and test at loc
 - [Database schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md)
 - [Deployment](DEPLOYMENT.md), [security](SECURITY.md), and [testing](TESTING.md)
 - [Changelog](CHANGELOG.md)
+
+## Vendor and admin workspaces
+
+Approved vendors can edit their business profile and add up to eight HTTPS portfolio images at `/vendor/dashboard`. A fixed package price enables checkout with payment arranged directly with the vendor. Vendors can block or reopen dates at `/vendor/calendar` and see confirmed bookings and customer contact details for their own business.
+
+Administrators can see review and listing counts at `/admin/dashboard`, then search, edit, archive, restore, and inspect availability at `/admin/vendors`. Vendor profile edits appear in listing history. Admin calendar views omit customer contact details.
+
+The container runs with production staff cookie settings when launched with `NODE_ENV=production` behind HTTPS. Customer sign-in still needs a production OTP provider, and the development OTP is disabled in production. The Netlify preview is a static catalog.

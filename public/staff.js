@@ -1,9 +1,10 @@
 const [role, screen] = window.location.pathname.split('/').filter(Boolean);
 const isDirectory = role === 'admin' && screen === 'vendors';
-const isDashboard = screen === 'dashboard' || screen === 'onboarding' || isDirectory;
+const isCalendar = role === 'vendor' && screen === 'calendar';
+const isDashboard = screen === 'dashboard' || screen === 'onboarding' || isDirectory || isCalendar;
 const isRegistration = role === 'vendor' && screen === 'register';
 const title = role === 'vendor'
-  ? (isDashboard ? 'Vendor dashboard' : isRegistration ? 'Create a vendor account' : 'Vendor sign in')
+  ? (isCalendar ? 'Availability calendar' : isDashboard ? 'Vendor dashboard' : isRegistration ? 'Create a vendor account' : 'Vendor sign in')
   : (isDirectory ? 'Vendor directory' : isDashboard ? 'Admin dashboard' : 'Admin sign in');
 let lang = localStorage.getItem('mv_language') === 'Telugu' ? 'Telugu' : 'English';
 let feedbackKey;
@@ -13,6 +14,8 @@ const loginForm = document.querySelector('#staff-login');
 const logoutButton = document.querySelector('#staff-logout');
 const feedbackElement = document.querySelector('#staff-feedback');
 const errors = {
+  INVALID_CALENDAR: 'Choose a valid month or a date today or later.',
+  DATE_UNAVAILABLE: 'This date already has a booking.',
   INVALID_APPLICATION: 'Check the business details and any HTTPS links.',
   APPLICATION_INCOMPLETE: 'Complete the required business details before submitting.',
   APPLICATION_CHANGED: 'This application changed. Refresh the page before trying again.',
@@ -37,6 +40,18 @@ function renderStaffLabels() {
   logo.src = lang === 'Telugu' ? '/assets/branding/logo-telugu.png' : '/assets/branding/logo-primary.svg';
   document.querySelectorAll('[data-label]').forEach(element => {
     element.textContent = tr(element.dataset.label);
+  });
+  const weekdayFormat = new Intl.DateTimeFormat(lang === 'Telugu' ? 'te-IN' : 'en-IN', {
+    weekday: 'short', timeZone: 'UTC'
+  });
+  document.querySelectorAll('[data-weekday]').forEach(element => {
+    element.textContent = weekdayFormat.format(new Date(Date.UTC(2025, 0, 5 + Number(element.dataset.weekday))));
+  });
+  const timeFormat = new Intl.DateTimeFormat(lang === 'Telugu' ? 'te-IN' : 'en-IN', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata'
+  });
+  document.querySelectorAll('.application-history time').forEach(element => {
+    element.textContent = timeFormat.format(new Date(element.dateTime));
   });
   feedbackElement.hidden = !feedbackKey;
   if (feedbackKey) feedbackElement.textContent = tr(feedbackKey);
@@ -66,11 +81,15 @@ languageControl.addEventListener('change', () => {
 renderStaffLabels();
 
 if (isDashboard) {
+  document.querySelectorAll('#admin-navigation a, #vendor-navigation a').forEach(link => {
+    if (link.pathname === window.location.pathname) link.setAttribute('aria-current', 'page');
+  });
   document.querySelector('.staff-main').classList.add('staff-main-wide');
   staffRequest('me').then(async account => {
     document.querySelector('#staff-email').textContent = account.email;
     document.querySelector('#staff-account').hidden = false;
     if (role === 'admin') document.querySelector('#admin-navigation').hidden = false;
+    else document.querySelector('#vendor-navigation').hidden = false;
     await openStaffWorkspace(role);
   }).catch(error => {
     if (['SIGN_IN_REQUIRED', 'ROLE_REQUIRED'].includes(error.message)) window.location.replace(`/${role}/login`);
