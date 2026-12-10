@@ -24,7 +24,8 @@ const errors = {
   INVALID_VENDOR: 'This vendor could not be found.',
   INVALID_DATE: 'Enter a valid date and time.',
   INVALID_BOOKING: 'Check the date, time, contact details and event address.',
-  DATE_UNAVAILABLE: 'This vendor is already booked on that date. Choose another date.',
+  DATE_UNAVAILABLE: 'This vendor is unavailable on that date. Choose another date.',
+  PRICE_CHANGED: 'The package price changed. Refresh the page to see the latest price.',
   INVALID_REQUEST: 'The request could not be read. Please try again.',
   SERVER_ERROR: 'The server could not complete your request. Please try again.',
   NETWORK: 'Could not reach the server. Check your connection and try again.'
@@ -148,33 +149,35 @@ async function changeLanguage(value) {
   await queueProfile({ language: value }).catch(error => feedback(error.message));
 }
 
-function languageMenu() {
+function languageMenu(placement = 'header') {
   const globe = '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18-3-3-3-15 0-18Z"/>';
   const check = '<path d="m5 12 4 4L19 6"/>';
-  return `<details class="language">
+  return `<details class="language" data-language-menu="${placement}">
     <summary><span class="sr-only">${t('Preferred language')}: </span>
       ${icon(globe)}<span>${t(lang)}</span>${icon('<path d="m6 9 6 6 6-6"/>')}</summary>
     <div class="language-options">${['English', 'Telugu'].map(value =>
-      `<button type="button" data-language="${value}" aria-pressed="${value === lang}" onclick="selectHeaderLanguage(this)">
+      `<button type="button" data-language="${value}" aria-pressed="${value === lang}" onclick="selectMenuLanguage(this)">
         <span>${t(value)}</span>${value === lang ? icon(check) : ''}</button>`).join('')}</div>
     </details>`;
 }
 
-function selectHeaderLanguage(button) {
+function selectMenuLanguage(button) {
+  const placement = button.closest('.language').dataset.languageMenu;
   const value = button.dataset.language;
   if (value !== lang) changeLanguage(value);
-  const menu = app.querySelector('header .language');
+  const menu = app.querySelector(`[data-language-menu="${placement}"]`);
   menu.open = false;
   menu.querySelector('summary').focus();
 }
 
 document.addEventListener('click', ({ target }) => {
-  const menu = app.querySelector('header .language[open]');
-  if (menu && !menu.contains(target)) menu.open = false;
+  app.querySelectorAll('.language[open]').forEach(menu => {
+    if (!menu.contains(target)) menu.open = false;
+  });
 });
 
 app.addEventListener('keydown', event => {
-  const menu = event.target.closest('header .language');
+  const menu = event.target.closest('.language');
   if (!menu) return;
   if (event.key === 'Escape' && menu.open) {
     event.preventDefault();
@@ -221,7 +224,7 @@ function vendorLogo(item) {
   const index = catalog.indexOf(item);
   const initials = item.name.split(' ').filter(word => !['by', 'with'].includes(word))
     .slice(0, 3).map(word => word[0]).join('');
-  return `<span class="vendor-logo" style="background:${colors[index]}" aria-hidden="true">
+  return `<span class="vendor-logo" style="background:${colors[index % colors.length]}" aria-hidden="true">
     ${icon(serviceIcons[categories.indexOf(item.category)])}<strong>${esc(initials)}</strong></span>`;
 }
 
@@ -311,7 +314,7 @@ async function signOut(control) {
 async function saveVendor(control) {
   if (!profile) return startAuth('vendor', false);
   return perform(control, async () => {
-    await api('/wishlist', 'POST', { vendor: vendor.name });
+    await api('/wishlist', 'POST', { vendor: vendor.listingId ? 'listing:' + vendor.listingId : vendor.name });
     feedback('Saved to wishlist', true);
   });
 }
@@ -320,17 +323,20 @@ async function checkAvailability(form, control) {
   const values = details(form);
   Object.assign(event, values);
   return perform(control, async () => {
-    const result = await api('/availability?' + new URLSearchParams({ vendor: vendor.name, date: event.date }));
+    const key = vendor.listingId ? 'listing:' + vendor.listingId : vendor.name;
+    const result = await api('/availability?' + new URLSearchParams({ vendor: key, date: event.date }));
     if (!result.available) throw Error('DATE_UNAVAILABLE');
     go('details');
   });
 }
 
 async function completeBooking(control) {
-  if (!profile) return startAuth('pay', false);
+  const next = vendor.listingId ? 'summary' : 'pay';
+  if (!profile) return startAuth(next, false);
   return perform(control, async () => {
-    booking = await api('/bookings', 'POST', { ...event, vendor: vendor.name, package: pkg.name });
-    go('success');
+    const key = vendor.listingId ? 'listing:' + vendor.listingId : vendor.name;
+    booking = await api('/bookings', 'POST', { ...event, vendor: key, package: pkg.name, price: pkg.price });
+    go(vendor.listingId ? 'confirmed' : 'success');
   });
 }
 
@@ -344,11 +350,11 @@ function options(values, selected) {
 }
 
 function summary() {
-  const fee = Math.round(pkg.price * .01);
+  const fee = vendor.listingId ? 0 : Math.round(pkg.price * .01);
   return `<div class="card"><h2>${esc(vendor.name)}</h2><p>${t(pkg.name)}</p>
     <p>${t('Customer:')} ${esc(event.customerName)}<br>${t('Contact:')} +91 ${esc(event.contactPhone)}</p>
     <p>${esc(event.date)} · ${esc(event.time)}<br>${esc(event.address)}<br>${t(event.eventType)}</p>
-    <hr><p>${t('Package')} · ${money(pkg.price)}</p><p>${t('Convenience fee')} · ${money(fee)}</p>
+    <hr><p>${t('Package')} · ${money(pkg.price)}</p>${vendor.listingId ? '' : `<p>${t('Convenience fee')} · ${money(fee)}</p>`}
     <h3>${t('Total')} · ${money(pkg.price + fee)}</h3></div>`;
 }
 
@@ -364,18 +370,41 @@ function home() {
     ${serviceIcon(i)}<span>${t(name)}</span></button>`).join('');
   return `<section class="home-hero"><div class="hero-copy">
     <button class="location-link" onclick="go('location')" aria-label="${t('Your location')}">${icon(locationPin)} ${t(locationName)}, ${t('Telangana')} ▾</button>
-    ${heading('Make every event yours')}
-    <p>${t('Book local talent for birthdays, weddings, corporate events and everything in between.')}</p>
+    ${heading('Find local event pros')}
+    <p>${t('Explore makeup, photography, venues, reels and more near you.')}</p>
     <a href="#services" class="primary-link">${t('Explore services')} ↓</a>
     </div><div class="hero-media"><img class="hero-photo" src="/celebration-hero.jpg" width="1672" height="941" fetchpriority="high"
       alt="${t('A group celebrates while a creator films with a phone')}"></div></section>
     <section id="services"><div class="section-heading"><h2>${t('Explore services')}</h2><div class="section-tools">
     <input type="search" aria-label="${t('Search services')}" placeholder="${t('Search services')}"
       oninput="document.querySelectorAll('[data-search]').forEach(item => item.hidden = !item.dataset.search.includes(this.value.trim().toLowerCase()))">
-    ${button('All services', 'categories', true)}</div></div><div class="service-grid">${items}</div></section>`;
+    ${button('All services', 'categories', true)}</div></div><div class="service-grid">${items}</div></section>
+    ${preview ? '' : `<p class="partner-entry"><a href="/vendor">${t('Become a partner')}</a></p>`}`;
+}
+
+function approvedProfile() {
+  const links = [
+    [vendor.instagram, 'View Instagram'], [vendor.website, 'Website link'],
+    [vendor.logo, 'Business logo link']
+  ].filter(([url]) => url).map(([url, label]) =>
+    `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t(label)}</a>`).join('');
+  const work = vendor.portfolio.map(url => `<a class="listing-work" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+    <img src="${esc(url)}" alt="${t('View portfolio item')}" loading="lazy" referrerpolicy="no-referrer">
+    <span>${t('View portfolio item')}</span></a>`).join('');
+  return `<section class="card"><div class="row">${vendorLogo(vendor)}<div><h1>${esc(vendor.name)}</h1>
+    <p>${t('Approved vendor')} · ${esc(vendor.city)}</p></div></div>
+    <p>${esc(vendor.description)}</p>
+    <p>${t('Service locations')} · ${esc(vendor.serviceAreas.join(', '))}</p>
+    <p>${t('Years of experience')} · ${vendor.experience}</p>
+    <p class="price">${money(vendor.startingPrice)} ${t('onwards')}</p>
+    ${vendor.packages.length ? button('View packages', 'packages') :
+      `<p class="muted">${t('Online booking will be available when this vendor adds packages.')}</p>`}
+    <div class="actions">${links}<button class="alt" onclick="saveVendor(this)">${t('Save to wishlist')}</button></div>
+    ${work ? `<h2>${t('Recent work')}</h2><div class="gallery">${work}</div>` : ''}</section>`;
 }
 
 function vendorProfile() {
+  if (vendor.listingId) return approvedProfile();
   const instagram = '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>';
   return `<div class="vendor-intro">${photo(portfolio()[0], 'vendor-cover')}
     <div><div class="row">${vendorLogo(vendor)}<div><h1>${esc(vendor.name)}</h1>
@@ -425,14 +454,15 @@ function screen() {
           ${icon('<path d="m10 6 6 6-6 6"/>')}
         </button>`).join('')}</div>`;
     case 'vendors': {
-      const matches = catalog.filter(item => item.category === categories[category] && item.packages[0].price <= budget);
-      return heading(categories[category]) + `<p>${t(locationName)} · ${t('Sample vendors')}</p>
+      const matches = catalog.filter(item => item.category === categories[category] &&
+        (item.startingPrice ?? item.packages[0].price) <= budget);
+      return heading(categories[category]) + `<p>${t(locationName)} · ${t('Vendors')}</p>
         <label class="budget">${t('Maximum budget')}<select onchange="budget=Number(this.value);render()">
         <option value="Infinity">${t('Any budget')}</option>${[8000,10000,25000,50000].map(value =>
         `<option value="${value}" ${value === budget ? 'selected' : ''}>${money(value)}</option>`).join('')}</select></label>
         <div class="card-grid">${matches.map(item => `<article class="card vendor-card"><div class="row">${vendorLogo(item)}
-        <div><h2>${esc(item.name)}</h2><p class="tag">★ 4.8 · ${t('Demo verified')}</p></div></div>
-        <p class="price">${money(item.packages[0].price)} ${t('onwards')}</p>
+        <div><h2>${esc(item.name)}</h2><p class="tag">${item.listingId ? t('Approved vendor') + ' · ' + esc(item.city) : '★ 4.8 · ' + t('Demo verified')}</p></div></div>
+        <p class="price">${money(item.startingPrice ?? item.packages[0].price)} ${t('onwards')}</p>
         <button onclick="selectVendor(${catalog.indexOf(item)})">${t('View profile')}</button></article>`).join('')}</div>
         ${matches.length ? '' : `<p>${t('No vendors match this budget.')}</p>`}`;
     }
@@ -447,7 +477,7 @@ function screen() {
     case 'packages':
       return heading('Choose your package') + (preview ? `<p class="muted">${t(previewNotice)}</p>` : '') +
         `<div class="card-grid">${vendor.packages.map((item, index) =>
-        `<article class="card"><h2>${t(item.name)}</h2><p class="price">${money(item.price)}</p><p>${t(item.description)}</p>
+        `<article class="card"><h2>${t(item.name)}</h2><p class="price">${money(item.price)}</p><p>${vendor.listingId ? esc(item.description) : t(item.description)}</p>
         ${preview ? '' : `<button onclick="selectPackage(${index})">${t('Select package')}</button>`}</article>`).join('')}</div>`;
     case 'availability':
       return heading('Check availability') + `<p>${t(pkg.name)} · ${money(pkg.price)}</p>
@@ -466,6 +496,9 @@ function screen() {
         ${field('Venue / full event address', 'address', event.address, 'required maxlength="500"')}
         <button>${t('Review booking')}</button></form>`;
     case 'summary':
+      if (vendor.listingId) return heading('Booking summary') + summary() +
+        `<p>${t('Arrange payment directly with the vendor.')}</p>` +
+        (profile ? `<button onclick="completeBooking(this)">${t('Confirm booking')}</button>` : authActions('summary'));
       return heading('Booking summary') + summary() + button('Proceed to payment', 'payment');
     case 'payment':
       return heading('Choose payment method') + ['UPI', 'Debit / Credit card', 'Net banking', 'Pay advance'].map((method, i) =>
@@ -486,15 +519,17 @@ function screen() {
         <p>MV-${item.id} · ${money(item.total)}</p></article>`).join('')}</div>` +
         (bookings.length ? '' : `<p>${t('No bookings yet.')}</p>`) : authActions('bookings'));
     case 'wishlist': {
-      const items = catalog.filter(item => saved.includes(item.category + '|' + item.name));
+      const items = catalog.filter((item, index) => item.listingId
+        ? saved.includes('listing:' + item.listingId) && catalog.findIndex(v => v.listingId === item.listingId) === index
+        : saved.includes(item.category + '|' + item.name));
       return heading('Wishlist') + (profile ? `<div class="card-grid">${items.map(item =>
         `<article class="card"><div class="row">${vendorLogo(item)}<h2>${esc(item.name)}</h2></div>
         <button onclick="selectVendor(${catalog.indexOf(item)})">${t('View profile')}</button></article>`).join('')}</div>` +
         (items.length ? '' : `<p>${t('No saved vendors yet.')}</p>`) : authActions('wishlist'));
     }
     case 'profile':
-      return heading('My profile') + `<label>${t('Preferred language')}<select onchange="changeLanguage(this.value)">
-        ${options(['English','Telugu'],lang)}</select></label>` + (profile ? `<form onsubmit="event.preventDefault();saveProfile(this,event.submitter)">
+      return heading('My profile') + `<div class="profile-language"><span>${t('Preferred language')}</span>
+        ${languageMenu('profile')}</div>` + (profile ? `<form onsubmit="event.preventDefault();saveProfile(this,event.submitter)">
         ${field('Full name','name',profile.name,'required minlength="2" maxlength="100" autocomplete="name"')}
         ${field('Mobile number','phone',profile.phone,'type="tel" readonly')}
         ${field('Email (optional)','email',profile.email,'type="email" maxlength="254" autocomplete="email"')}
@@ -531,14 +566,15 @@ function saveEvent(form) {
 
 function render() {
   document.documentElement.lang = lang === 'Telugu' ? 'te' : 'en';
-  document.title = tr('ManaVeduka');
+  document.title = tr('Mana Veduka');
   app.className = 'page-' + page;
   const nav = navItems.map(([target,label], i) =>
     `<button onclick="go('${target}')" ${page === target ? 'aria-current="page"' : ''}>
     ${icon(navIcons[i])}<span>${t(label)}</span></button>`).join('');
   app.innerHTML = `<header><div class="header-inner"><button class="brand" onclick="go('home')">
-    <span class="brand-mark">${icon('<path d="M12 19c-5-1-8-4-8-9 3 0 6 2 8 5 2-3 5-5 8-5 0 5-3 8-8 9Z"/><path d="M8 11c0-3 2-5 4-7 2 2 4 4 4 7"/>')}</span>
-    ${t('ManaVeduka')}</button>
+    <picture>${lang === 'English' ? '<source type="image/svg+xml" srcset="/assets/branding/logo-primary.svg">' : ''}
+      <img src="/assets/branding/${lang === 'Telugu' ? 'logo-telugu.png' : 'logo-transparent.png'}" alt="${t('Mana Veduka')}">
+    </picture></button>
     <nav aria-label="${t('Main navigation')}">${nav}</nav>
     ${languageMenu()}</div></header>
     <main>${navItems.some(([target]) => target === page) ? '' :

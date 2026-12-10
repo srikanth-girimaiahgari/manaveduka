@@ -1,6 +1,8 @@
 [build]
   command = "npm run build:preview"
   publish = "dist"
+  # Local-first development. Approved releases upload a locally built artifact.
+  ignore = "exit 0"
 
 [build.environment]
   NODE_VERSION = "22"

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#FFF4DF">
+  <title>Mana Veduka</title>
+  <link rel="icon" href="/assets/branding/favicon.ico">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/staff.css">
+  <script defer src="/i18n.js"></script>
+  <script defer src="/vendor-onboarding.js"></script>
+  <script defer src="/staff.js"></script>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="brand" href="/"><img id="staff-logo" src="/assets/branding/logo-primary.svg" alt="Mana Veduka"></a>
+      <label class="staff-language">
+        <span class="sr-only" data-label="Preferred language"></span>
+        <select id="staff-language">
+          <option value="English">English</option>
+          <option value="Telugu">తెలుగు</option>
+        </select>
+      </label>
+    </div>
+  </header>
+  <main class="staff-main">
+    <section class="staff-panel" aria-labelledby="staff-title">
+      <h1 id="staff-title"></h1>
+      <p id="staff-feedback" class="staff-feedback" role="alert" hidden></p>
+      <p id="staff-success" class="staff-success" role="status" data-label="Vendor account created. Sign in to continue." hidden></p>
+      <form id="staff-login" method="post" hidden>
+        <label><span data-label="Email address"></span>
+          <input type="email" name="email" required maxlength="254" autocomplete="username">
+        </label>
+        <label><span data-label="Password"></span>
+          <input type="password" name="password" required maxlength="256" autocomplete="current-password">
+        </label>
+        <p id="staff-password-hint" class="muted" data-label="Use at least 15 characters." hidden></p>
+        <label id="staff-confirm" hidden><span data-label="Confirm password"></span>
+          <input type="password" name="confirmPassword" maxlength="256" autocomplete="new-password" disabled>
+        </label>
+        <button id="staff-submit" data-label="Sign in"></button>
+      </form>
+      <p id="staff-admin-hint" class="muted" data-label="Ask the platform operator to create your administrator account." hidden></p>
+      <a id="staff-register-link" href="/vendor/register" data-label="Create a vendor account" hidden></a>
+      <a id="staff-login-link" href="/vendor/login" data-label="Back to vendor sign in" hidden></a>
+      <div id="staff-account" hidden>
+        <p data-label="Signed-in account"></p>
+        <p id="staff-email"></p>
+        <button type="button" class="alt" id="staff-logout" data-label="Sign out"></button>
+      </div>
+      <div id="admin-navigation" class="actions" hidden>
+        <a href="/admin/dashboard" data-label="Vendor applications"></a>
+        <a href="/admin/vendors" data-label="Vendor directory"></a>
+      </div>
+      <div id="vendor-navigation" class="actions" hidden>
+        <a href="/vendor/dashboard" data-label="Business profile"></a>
+        <a href="/vendor/calendar" data-label="Availability calendar"></a>
+      </div>
+    </section>
+    <div id="staff-workspace" hidden></div>
+  </main>
+</body>
+</html>

@@ -37,6 +37,10 @@ jobs:
         run: curl --retry 20 --retry-all-errors --retry-delay 2 --fail http://localhost:3000/health
       - name: Run backend integration tests
         run: npm run test:integration
+      - name: Verify staff roles and sessions
+        run: docker compose exec -T app node - < test/staff.integration.js
+      - name: Verify vendor onboarding and approvals
+        run: docker compose exec -T app node - < test/onboarding.integration.js
       - name: Install Playwright
         run: npm install --no-save --package-lock=false playwright@1.58.2
       - name: Run browser smoke tests with runner Chrome
@@ -56,6 +60,15 @@ jobs:
             printf '::error::Browser smoke failed. %s %s\n' "$details" "$location"
             exit 1
           fi
+      - name: Verify vendor and admin dashboards in Chrome
+        run: |
+          export CHROME_PATH="$(command -v google-chrome)"
+          export TEST_ONBOARDING_ADMIN_EMAIL="dashboard-$GITHUB_RUN_ID@example.invalid"
+          TEST_ONBOARDING_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$TEST_ONBOARDING_ADMIN_PASSWORD"
+          export TEST_ONBOARDING_ADMIN_PASSWORD
+          printf '%s\n' "$TEST_ONBOARDING_ADMIN_PASSWORD" | docker compose exec -T app node scripts/provision-staff.js admin "$TEST_ONBOARDING_ADMIN_EMAIL"
+          node test/onboarding.browser.js
       - name: Print container logs on failure
         run: docker compose logs app
         if: failure()

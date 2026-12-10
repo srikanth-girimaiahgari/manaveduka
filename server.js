@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const catalog = require('./catalog.json');
+const { approvedListings, withCalendarTransaction, findBookableVendor, validDate, today } = require('./vendor-onboarding');
 
 const app = express();
 const db = new Pool(process.env.DATABASE_URL
@@ -19,11 +20,6 @@ const error = (res, status, code) => res.status(status).json({ error: code });
 const validName = value => typeof value === 'string' && value.trim().length >= 2 && value.length <= 100;
 const validEmail = value => typeof value === 'string' && value.length <= 254 &&
   (value === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value));
-const validDate = value => {
-  if (typeof value !== 'string' || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(value + 'T00:00:00Z');
-  return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === value;
-};
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
@@ -32,13 +28,21 @@ app.get('/health', route(async (req, res) => {
   res.json({ ok: true });
 }));
 app.get('/api/config', (req, res) => res.json(demo ? { demo, demoOtp } : { demo }));
-app.get('/api/vendors', (req, res) => res.json(catalog));
+app.get('/api/vendors', route(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json([...catalog, ...await approvedListings(db)]);
+}));
 app.get('/api/availability', route(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   const { vendor, date } = req.query;
-  if (!validDate(date) || !catalog.some(item => item.name === vendor)) {
+  const listing = await findBookableVendor(db, vendor);
+  if (!validDate(date) || !listing?.packages.length || (listing.accountId && date < today())) {
     return error(res, 400, 'INVALID_DATE');
   }
-  const result = await db.query('SELECT 1 FROM bookings WHERE vendor = $1 AND event_date = $2', [vendor, date]);
+  const result = await db.query(`
+    SELECT 1 FROM bookings WHERE vendor = $1 AND event_date = $2
+    UNION ALL SELECT 1 FROM vendor_blocked_dates WHERE account_id = $3 AND event_date = $2
+  `, [vendor, date, listing.accountId ?? null]);
   res.json({ available: result.rowCount === 0 });
 }));
 
@@ -73,6 +77,8 @@ app.post('/api/login', route(async (req, res) => {
     secure: process.env.COOKIE_SECURE === 'true'
   }).json({ ok: true, customer });
 }));
+
+require('./staff-routes')(app, db, { route, hash, error, demo });
 
 app.use('/api', route(async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -114,16 +120,17 @@ app.get('/api/wishlist', route(async (req, res) => {
   res.json(result.rows.map(row => row.vendor));
 }));
 app.post('/api/wishlist', route(async (req, res) => {
-  const vendor = catalog.find(item => item.name === req.body?.vendor);
+  const key = req.body?.vendor;
+  const vendor = await findBookableVendor(db, key);
   if (!vendor) return error(res, 400, 'INVALID_VENDOR');
   await db.query('INSERT INTO wishlist (customer_id, vendor) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-    [req.user.id, vendor.category + '|' + vendor.name]);
+    [req.user.id, vendor.accountId ? key : vendor.category + '|' + vendor.name]);
   res.json({ ok: true });
 }));
 
 app.get('/api/bookings', route(async (req, res) => {
   const result = await db.query(`
-    SELECT id, vendor, package, event_date::text AS event_date, event_time, address, total, created_at,
+    SELECT id, COALESCE(vendor_name, vendor) AS vendor, package, event_date::text AS event_date, event_time, address, total, created_at,
       customer_name, contact_phone, event_type
     FROM bookings WHERE customer_id = $1 ORDER BY id DESC
   `, [req.user.id]);
@@ -131,28 +138,36 @@ app.get('/api/bookings', route(async (req, res) => {
 }));
 app.post('/api/bookings', route(async (req, res) => {
   const b = req.body ?? {};
-  const vendor = catalog.find(item => item.name === b.vendor);
-  const pkg = vendor?.packages.find(item => item.name === b.package);
   const customerName = b.customerName ?? req.user.name;
   const contactPhone = b.contactPhone ?? req.user.phone;
   const eventType = b.eventType ?? 'Wedding';
-  if (!pkg || !validDate(b.date) || typeof b.time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(b.time) ||
+  if (!validDate(b.date) || typeof b.time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(b.time) ||
       typeof b.address !== 'string' || !b.address.trim() || b.address.length > 500 ||
       !validName(customerName) || typeof contactPhone !== 'string' || !/^[6-9]\d{9}$/.test(contactPhone) ||
       !['Wedding', 'Engagement', 'Reception', 'Birthday', 'Anniversary', 'Housewarming',
         'Baby Shower', 'Corporate Event', 'Festival', 'Other'].includes(eventType)) {
     return error(res, 400, 'INVALID_BOOKING');
   }
-  const total = pkg.price + Math.round(pkg.price * 0.01);
-  const { rows: [booking] } = await db.query(`
-    INSERT INTO bookings (customer_id, vendor, package, event_date, event_time, address, total,
-      customer_name, contact_phone, event_type)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-    ON CONFLICT (vendor, event_date) DO NOTHING
-    RETURNING id, vendor, package, event_date::text AS event_date, event_time, address, total,
-      customer_name, contact_phone, event_type
-  `, [req.user.id, vendor.name, pkg.name, b.date, b.time, b.address.trim(), total,
-    customerName.trim(), contactPhone, eventType]);
+  const booking = await withCalendarTransaction(db, async client => {
+    const vendor = await findBookableVendor(client, b.vendor, true);
+    const pkg = vendor?.packages.find(item => item.name === b.package);
+    if (!pkg || (vendor.accountId && b.date < today())) return false;
+    if (vendor.accountId && b.price !== pkg.price) return 'PRICE_CHANGED';
+    const total = vendor.accountId ? pkg.price : pkg.price + Math.round(pkg.price * 0.01);
+    const { rows: [created] } = await client.query(`
+      INSERT INTO bookings (customer_id, vendor, package, event_date, event_time, address, total,
+        customer_name, contact_phone, event_type, vendor_name)
+      SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
+      WHERE NOT EXISTS (SELECT 1 FROM vendor_blocked_dates WHERE account_id = $12 AND event_date = $4)
+      ON CONFLICT (vendor, event_date) DO NOTHING
+      RETURNING id, COALESCE(vendor_name, vendor) AS vendor, package, event_date::text AS event_date,
+        event_time, address, total, customer_name, contact_phone, event_type
+    `, [req.user.id, b.vendor, pkg.name, b.date, b.time, b.address.trim(), total,
+      customerName.trim(), contactPhone, eventType, vendor.name, vendor.accountId ?? null]);
+    return created;
+  });
+  if (booking === false) return error(res, 400, 'INVALID_BOOKING');
+  if (booking === 'PRICE_CHANGED') return error(res, 409, 'PRICE_CHANGED');
   if (!booking) return error(res, 409, 'DATE_UNAVAILABLE');
   res.status(201).json(booking);
 }));

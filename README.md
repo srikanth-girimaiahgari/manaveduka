@@ -1,6 +1,6 @@
-# ManaVeduka
+# Mana Veduka
 
-ManaVeduka runs an Express app and PostgreSQL 16 in Docker Compose. The local app is available at http://localhost:3000 and its database health check is at http://localhost:3000/health.
+Mana Veduka is a celebration services marketplace. It runs an Express app and PostgreSQL 16 in Docker Compose. The local app is available at http://localhost:3000 and its database health check is at http://localhost:3000/health.
 
 ## Local setup
 
@@ -12,6 +12,10 @@ docker compose ps
 ```
 
 Compose's local app uses development mode. Use fictional details and OTP `5387` to register or sign in. PostgreSQL stores profile changes, preferred language, saved vendors, and bookings. Vendor availability is checked by date and the database rejects competing bookings for the same vendor and date. Payments and vendor identities use sample data, and Instagram buttons currently link to Instagram's home page.
+
+Local vendors can use **Become a partner**, create an account at `/vendor/register`, and login to complete their business application at `/vendor/onboarding`. Administrators sign in at `/admin/login` after a trusted operator provisions their account using [SECURITY.md](SECURITY.md). They review submissions from `/admin/dashboard`. Approved businesses appear in local category listings with profile details and starting prices. Packages for approved listings are a later milestone.
+
+The **Vendor directory** at `/admin/vendors` lets admins search approved and suspended listings, edit public business details, and archive or restore listings. Archiving removes an entry from marketplace discovery while retaining its history.
 
 ## Live development
 
@@ -40,8 +44,23 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser smoke suite covers 1920×1080, 1366×768, 768×1024, and 390×844. GitHub Actions shows three jobs. The npm job checks syntax and runs the catalog tests. The Docker job builds the image, runs integration and Chromium tests against Compose, and stops the services. The post-actions job reports both results in the run summary.
+The browser suite covers desktop, tablet and mobile at the eight widths listed in [TESTING.md](TESTING.md). GitHub Actions validates npm, runs Compose integration and browser smoke tests, and reports both results.
 
 ## Netlify browsing preview
 
-Connect this repository to a Netlify project or run `netlify deploy --prod` from an authenticated Netlify CLI. The settings in `netlify.toml` run `npm run build:preview` and publish `dist/`, which contains the frontend and a static copy of the sample catalog. Visit the project's Netlify URL to browse services, vendors, portfolios, and packages. Use the local Docker app for sign-in and bookings. This deployment uses no database credentials and does not publish local customer data.
+The published Netlify site is a static browsing preview. Develop and test at localhost:3000. After explicit approval, `npm run build:preview` prepares `dist/` for manual publication. The preview has the public frontend and sample catalog. Sign-in and booking tests run on the local Docker app. See [DEPLOYMENT.md](DEPLOYMENT.md) for the release gate and dashboard settings.
+
+## Project documentation
+
+- [Roadmap](ROADMAP.md) and [architecture](ARCHITECTURE.md)
+- [Database schema](DATABASE_SCHEMA.md) and [API](API_DOCUMENTATION.md)
+- [Deployment](DEPLOYMENT.md), [security](SECURITY.md), and [testing](TESTING.md)
+- [Changelog](CHANGELOG.md)
+
+## Vendor and admin workspaces
+
+Approved vendors can edit their business profile and add up to eight HTTPS portfolio images at `/vendor/dashboard`. A fixed package price enables checkout with payment arranged directly with the vendor. Vendors can block or reopen dates at `/vendor/calendar` and see confirmed bookings and customer contact details for their own business.
+
+Administrators can see review and listing counts at `/admin/dashboard`, then search, edit, archive, restore, and inspect availability at `/admin/vendors`. Vendor profile edits appear in listing history. Admin calendar views omit customer contact details.
+
+The container runs with production staff cookie settings when launched with `NODE_ENV=production` behind HTTPS. Customer sign-in still needs a production OTP provider, and the development OTP is disabled in production. The Netlify preview is a static catalog.
