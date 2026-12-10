@@ -25,9 +25,10 @@ async function verifyPassword(password, passwordHash) {
 
 async function provisionAccount(db, role, inputEmail, password) {
   const email = normalizeEmail(inputEmail);
-  if (!roles.includes(role) || !email || !validPassword(password)) {
-    throw Error('Provide a vendor or admin role, a valid email, and a password with at least 15 characters and at most 256 UTF-8 bytes.');
-  }
+  if (!roles.includes(role)) throw Error('Choose either the vendor or admin role.');
+  if (!email) throw Error('Enter a valid email address for the new account.');
+  if (!password) throw Error('No password was received. Run scripts/provision-staff.ps1 and type the password at its prompt.');
+  if (!validPassword(password)) throw Error('Use a password with at least 15 characters and at most 256 UTF-8 bytes.');
   const salt = randomBytes(16);
   const digest = await derive(password, salt, 64, options);
   const result = await db.query(`

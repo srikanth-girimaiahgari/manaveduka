@@ -14,10 +14,10 @@
 
 Use the local machine or a trusted operator shell with access to the app container. Start the app first so the additive schema is installed. Inject a unique password through standard input. The command accepts passwords of at least 15 characters with a maximum of 256 UTF-8 bytes. It creates a new account and refuses to overwrite an existing one.
 
-In PowerShell 7:
+In Windows PowerShell or PowerShell 7, run this from the repository folder. Replace the example email first. When the separate password prompt appears, type your chosen password and press Enter.
 
 ```powershell
-Read-Host 'Password for this new account' -MaskInput | docker compose exec -T app node scripts/provision-staff.js admin '<admin-email>'
+.\scripts\provision-staff.ps1 -Role admin -Email 'you@example.com'
 ```
 
 Use the same command with `vendor` when you need to provision a vendor manually. In local demo mode, vendors can also self-register at `/vendor/register` and then sign in. This creates a vendor portal account. It gives no administrator privileges and creates no marketplace listing. Share staff credentials through an approved private channel. There are no seeded staff accounts or public administrator registration endpoints.
