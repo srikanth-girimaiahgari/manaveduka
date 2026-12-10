@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomBytes, randomInt } = require('node:crypto');
+const fs = require('node:fs');
 const test = require('node:test');
 const { Pool } = require('pg');
 const { provisionAccount } = require('./staff-credentials');
@@ -9,15 +10,16 @@ const db = new Pool();
 const base = 'http://127.0.0.1:3000';
 
 async function request(path, status, { method = 'GET', body, cookie, origin } = {}) {
+  const binary = Buffer.isBuffer(body);
   const response = await fetch(base + path, {
     method,
     redirect: 'manual',
     headers: {
-      ...(body && { 'Content-Type': 'application/json' }),
+      ...(body && { 'Content-Type': binary ? 'image/jpeg' : 'application/json' }),
       ...(cookie && { Cookie: cookie }),
       ...(origin && { Origin: origin })
     },
-    body: body && JSON.stringify(body)
+    body: binary ? body : body && JSON.stringify(body)
   });
   assert.equal(response.status, status, `${method} ${path}: ${response.status}`);
   return response;
@@ -72,7 +74,7 @@ test('staff sign-in isolates all roles, accounts, and revoked sessions', async t
     });
     assert.match(response.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/i);
     assert.equal(response.headers.get('cache-control'), 'no-store');
-    assert.deepEqual(await response.json(), account);
+    assert.deepEqual(await response.json(), { ...account, hasPhoto: false });
     return getCookie(response);
   }
   for (const email of [first.email, admin.email, 'unknown@example.invalid']) {
@@ -96,9 +98,24 @@ test('staff sign-in isolates all roles, accounts, and revoked sessions', async t
   await request('/vendor/dashboard', 200, { cookie: firstCookie });
   await request('/admin/dashboard', 200, { cookie: adminCookie });
   await request('/admin/dashboard', 302, { cookie: firstCookie });
-  assert.deepEqual(await (await request(`/api/vendor/me?id=${second.id}`, 200, { cookie: firstCookie })).json(), first);
-  assert.deepEqual(await (await request('/api/vendor/me', 200, { cookie: secondCookie })).json(), second);
-  assert.deepEqual(await (await request('/api/admin/me', 200, { cookie: adminCookie })).json(), admin);
+  assert.deepEqual(await (await request(`/api/vendor/me?id=${second.id}`, 200, { cookie: firstCookie })).json(), { ...first, hasPhoto: false });
+  assert.deepEqual(await (await request('/api/vendor/me', 200, { cookie: secondCookie })).json(), { ...second, hasPhoto: false });
+  assert.deepEqual(await (await request('/api/admin/me', 200, { cookie: adminCookie })).json(), { ...admin, hasPhoto: false });
+  const photo = fs.readFileSync('./public/portfolio/fresh15.jpg');
+  for (const [endpoint, cookie] of [['/api/vendor/me/photo', firstCookie], ['/api/admin/me/photo', adminCookie], ['/api/me/photo', customerCookie]]) {
+    await request(endpoint, 401);
+    await request(endpoint, 403, { method: 'PUT', cookie, body: photo, origin: 'https://other.example.invalid' });
+    await request(endpoint, 400, { method: 'PUT', cookie, body: Buffer.from('<svg/>') });
+    await request(endpoint, 413, { method: 'PUT', cookie, body: Buffer.alloc(524289) });
+    await request(endpoint, 200, { method: 'PUT', cookie, body: photo });
+    const storedPhoto = await request(endpoint, 200, { cookie });
+    assert.equal(storedPhoto.headers.get('content-type'), 'image/jpeg');
+    assert.equal(storedPhoto.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(Buffer.from(await storedPhoto.arrayBuffer()), photo);
+    if (cookie === firstCookie) await request(endpoint, 404, { cookie: secondCookie });
+    await request(endpoint, 200, { method: 'DELETE', cookie });
+    await request(endpoint, 404, { cookie });
+  }
   const stored = await db.query('SELECT token FROM staff_sessions WHERE account_id = $1', [first.id]);
   assert.equal(stored.rows[0].token, hash(firstCookie.split('=')[1]));
   await db.query('UPDATE staff_sessions SET expires_at = now() - interval \'1 second\' WHERE account_id = $1', [second.id]);

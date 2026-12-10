@@ -52,6 +52,9 @@ services:
         - action: sync+restart
           path: ./vendor-onboarding.js
           target: /app/vendor-onboarding.js
+        - action: sync+restart
+          path: ./media-routes.js
+          target: /app/media-routes.js
         - action: sync
           path: ./staff.html
           target: /app/staff.html

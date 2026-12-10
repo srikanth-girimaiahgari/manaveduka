@@ -9,7 +9,7 @@ const businessFields = [
   ['onlinePrice', 'Online package price (₹)', 100000000, 'number'],
   ['description', 'Business description', 1600, 'textarea'],
   ['instagram', 'Instagram profile link', 500, 'url'],
-  ['website', 'Website link', 500, 'url'], ['logo', 'Business logo link', 500, 'url'],
+  ['website', 'Website link', 500, 'url'], ['logo', 'Business logo link', 500],
   ['portfolio', 'Portfolio links (one per line)', 4008, 'textarea']
 ];
 const statusLabels = {
@@ -123,6 +123,13 @@ function detailsList(application) {
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.textContent = url;
+        if (url.startsWith('/media/vendor/')) {
+          const image = node('img', undefined, 'staff-review-photo');
+          image.src = url;
+          image.alt = '';
+          image.loading = 'lazy';
+          link.prepend(image);
+        }
         definition.append(link, node('br'));
       });
     } else {
@@ -140,6 +147,64 @@ function reviewNote(application) {
   message.textContent = application.review_note;
   review.append(message);
   return review;
+}
+
+function photoPicker(target, label, multiple = false) {
+  const input = node('input');
+  input.type = 'file';
+  input.accept = acceptedPhotoTypes;
+  input.multiple = multiple;
+  const field = node('div', undefined, 'vendor-upload');
+  const preview = node('div', undefined, 'vendor-upload-preview');
+  const message = node('p');
+  message.setAttribute('role', 'status');
+  message.hidden = true;
+  const links = () => target.value.split('\n').map(url => url.trim()).filter(Boolean);
+  const renderPreview = () => {
+    preview.replaceChildren(...links().filter(url => /^\/media\/vendor\/[0-9a-f-]{36}$/.test(url)).map(url => {
+      const image = node('img');
+      image.src = url;
+      image.alt = '';
+      image.loading = 'lazy';
+      return image;
+    }));
+  };
+  renderPreview();
+  target.addEventListener('input', renderPreview);
+  input.addEventListener('change', async () => {
+    const files = [...input.files];
+    if (!files.length) return;
+    const form = target.form;
+    if (form.dataset.mediaPending) {
+      input.value = '';
+      return;
+    }
+    input.disabled = true;
+    form.dataset.mediaPending = 'true';
+    message.hidden = false;
+    message.dataset.label = 'Uploading photos…';
+    renderStaffLabels();
+    try {
+      if (multiple && links().length + files.length > 8) throw Error('PORTFOLIO_LIMIT');
+      for (const file of files) {
+        const blob = await preparePhoto(file, multiple ? 1280 : 640);
+        const { url } = await photoRequest('/api/vendor/media', 'POST', blob);
+        target.value = multiple ? [...links(), url].join('\n') : url;
+        renderPreview();
+      }
+      message.dataset.label = 'Photos ready. Save the business profile to apply them.';
+    } catch (error) {
+      message.dataset.label = error.message === 'PORTFOLIO_LIMIT' ? 'Choose up to eight portfolio photos.' :
+        photoMessages[error.message] ?? 'The server could not complete your request. Please try again.';
+    } finally {
+      input.value = '';
+      input.disabled = false;
+      delete form.dataset.mediaPending;
+      renderStaffLabels();
+    }
+  });
+  field.append(labeled(label, input), preview, message);
+  return field;
 }
 
 async function loadVendorApplication(notice) {
@@ -174,7 +239,7 @@ async function loadVendorApplication(notice) {
       link.href = url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.setAttribute('aria-label', new URL(url).hostname + ' ' + (index + 1));
+      link.setAttribute('aria-label', new URL(url, location.origin).hostname + ' ' + (index + 1));
       item.append(link);
       links.append(item);
     }
@@ -186,6 +251,8 @@ async function loadVendorApplication(notice) {
   const submit = node('button', 'Submit for review');
   controls.append(save);
   if (!live) controls.append(submit);
+  grid.append(photoPicker(grid.querySelector('[name="logo"]'), 'Upload business logo'));
+  portfolio.append(photoPicker(portfolio.querySelector('[name="portfolio"]'), 'Upload portfolio photos', true));
   form.append(grid, node('p', 'Set a fixed package price to accept bookings with payment arranged directly. Leave it blank to disable new bookings.', 'muted'),
     services, portfolio, controls);
   section.append(node('p', live ? 'Your listing is visible in the marketplace.' : 'You can save a draft and finish it later.', 'muted'), form);
@@ -194,6 +261,7 @@ async function loadVendorApplication(notice) {
   let version = application?.version ?? 0;
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (form.dataset.mediaPending) return;
     feedbackKey = undefined;
     save.disabled = submit.disabled = true;
     try {
@@ -214,22 +282,9 @@ async function loadVendorApplication(notice) {
 }
 
 async function loadReviewQueue(status = 'submitted', after = 0, notice) {
-  const [data, counts] = await Promise.all([
-    staffRequest('applications?' + new URLSearchParams({ status, after })),
-    staffRequest('overview')
-  ]);
+  const data = await staffRequest('applications?' + new URLSearchParams({ status, after }));
   const section = node('section', undefined, 'staff-panel');
-  const overview = node('div', undefined, 'staff-metrics');
-  for (const [key, label] of [
-    ['review', 'Awaiting review'], ['live', 'Live listings'], ['suspended', 'Suspended'], ['archived', 'Archived']
-  ]) {
-    const item = node('div');
-    const count = node('strong');
-    count.textContent = counts[key];
-    item.append(count, node('span', label));
-    overview.append(item);
-  }
-  section.append(overview, node('h2', 'Vendor applications'));
+  section.append(node('h2', 'Vendor applications'));
   if (notice) section.append(node('p', notice, 'staff-success'));
   const filter = node('select');
   filter.append(...translatedOptions(Object.keys(statusLabels).filter(key => !['draft', 'archived'].includes(key)), statusLabels, status));
@@ -290,6 +345,7 @@ async function openReview(id, queue, after) {
           decision: action.value, note: note.value, version: application.version
         });
         await loadReviewQueue(updated.status, 0, 'Review decision saved.');
+        await loadStaffOverview('admin');
       } catch (error) {
         showStaffError(error.message);
       } finally {
@@ -424,6 +480,7 @@ async function openVendorListing(id, filters, notice) {
     updateListing(event.submitter, async () => {
       await staffRequest(`vendors/${id}/visibility`, 'POST', { action, version: listing.version, note: note.value });
       await openVendorListing(id, filters, message);
+        await loadStaffOverview('admin');
     });
   });
   section.append(form);
@@ -538,4 +595,49 @@ async function loadVendorCalendar() {
 function openStaffWorkspace(role) {
   if (role === 'vendor') return isCalendar ? loadVendorCalendar() : loadVendorApplication();
   return isDirectory ? loadVendorDirectory() : loadReviewQueue();
+}
+
+async function loadStaffOverview(role) {
+  const counts = await staffRequest('overview');
+  const overview = document.querySelector('#staff-overview');
+  const cards = node('div', undefined, 'staff-metrics');
+  const values = role === 'vendor'
+    ? [['monthBookings', 'Bookings this month'], ['monthValue', 'Booked value this month', true],
+      ['weekBookings', 'Bookings this week'], ['weekValue', 'Booked value this week', true]]
+    : [['live', 'Live listings'], ['review', 'Awaiting review'], ['suspended', 'Suspended'], ['archived', 'Archived'],
+      ['monthFees', 'Platform fees collected this month', true], ['totalFees', 'Total platform fees collected', true]];
+  for (const [key, label, money] of values) {
+    const card = node('div');
+    const metric = node('strong');
+    metric.dataset.metric = counts[key];
+    if (money) metric.dataset.money = 'true';
+    card.append(node('span', label), metric);
+    cards.append(card);
+  }
+  overview.replaceChildren(cards);
+  overview.append(node('p', role === 'vendor'
+    ? 'Booked value covers confirmed reservations. Customers pay vendors directly.'
+    : 'Platform earnings reflect recorded fees from completed payments.', 'muted staff-metric-note'));
+  if (role === 'admin') {
+    const services = node('details', undefined, 'staff-panel service-metrics');
+    services.open = !isDirectory;
+    const grid = node('div', undefined, 'staff-services-grid');
+    for (const item of counts.services) {
+      const entry = node('div');
+      const numbers = node('div', undefined, 'staff-service-figures');
+      for (const [key, label] of [['total', 'Total vendors'], ['count', 'Live vendors']]) {
+        const figure = node('span');
+        const value = node('strong');
+        value.dataset.metric = item[key];
+        figure.append(node('small', label), value);
+        numbers.append(figure);
+      }
+      entry.append(node('h3', item.category), numbers);
+      grid.append(entry);
+    }
+    services.append(node('summary', 'Vendors by service'), grid);
+    overview.append(services);
+  }
+  overview.hidden = false;
+  renderStaffLabels();
 }

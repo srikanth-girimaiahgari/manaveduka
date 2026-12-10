@@ -2,6 +2,7 @@ const { randomBytes } = require('node:crypto');
 const path = require('node:path');
 const { roles, normalizeEmail, validPassword, verifyPassword, provisionAccount } = require('./staff-credentials');
 const { registerVendorOnboarding } = require('./vendor-onboarding');
+const { registerProfilePhoto, sameOrigin } = require('./media-routes');
 
 const portal = path.join(__dirname, 'staff.html');
 const durations = { vendor: 8 * 60 * 60 * 1000, admin: 2 * 60 * 60 * 1000 };
@@ -18,7 +19,7 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
     if (!token) return null;
     const tokenHash = hash(token);
     const { rows: [account] } = await db.query(`
-      SELECT a.id, a.email, a.role
+      SELECT a.id, a.email, a.role, a.photo IS NOT NULL AS "hasPhoto"
       FROM staff_sessions s JOIN staff_accounts a ON a.id = s.account_id
       WHERE s.token = $1 AND s.expires_at > now() AND a.active
     `, [tokenHash]);
@@ -33,15 +34,6 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
       req.staff = session;
       next();
     });
-  }
-
-  function sameOrigin(req, res, next) {
-    if (req.get('Sec-Fetch-Site') === 'cross-site') return error(res, 403, 'INVALID_ORIGIN');
-    const origin = req.get('Origin');
-    if (origin && !['http://', 'https://'].some(scheme => origin === scheme + req.get('Host'))) {
-      return error(res, 403, 'INVALID_ORIGIN');
-    }
-    next();
   }
 
   async function allowAttempt(req, role) {
@@ -105,7 +97,8 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
       const password = req.body?.password;
       if (!email || !validPassword(password)) return error(res, 401, 'INVALID_CREDENTIALS');
       const { rows: [account] } = await db.query(`
-        SELECT id, email, role, password_hash FROM staff_accounts WHERE role = $1 AND email = $2 AND active
+        SELECT id, email, role, password_hash, photo IS NOT NULL AS "hasPhoto"
+        FROM staff_accounts WHERE role = $1 AND email = $2 AND active
       `, [role, email]);
       if (!(await verifyPassword(password, account?.password_hash)) || !account) {
         return error(res, 401, 'INVALID_CREDENTIALS');
@@ -118,10 +111,13 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
         VALUES ($1, $2, now() + $3::integer * interval '1 millisecond')
       `, [hash(token), account.id, durations[role], previous?.tokenHash ?? null]);
       res.cookie(cookieName, token, { ...cookieOptions, maxAge: durations[role] })
-        .json({ id: account.id, role: account.role, email: account.email });
+        .json({ id: account.id, role: account.role, email: account.email, hasPhoto: account.hasPhoto });
     }));
     app.use(prefix, requireRole(role));
     app.get(`${prefix}/me`, (req, res) => res.json(req.staff.account));
+    registerProfilePhoto(app, db, {
+      path: `${prefix}/me/photo`, role, accountId: req => req.staff.account.id, route, error, sameOrigin
+    });
     app.post(`${prefix}/logout`, sameOrigin, route(async (req, res) => {
       await db.query('DELETE FROM staff_sessions WHERE token = $1', [req.staff.tokenHash]);
       res.clearCookie(cookieName, cookieOptions).json({ ok: true });

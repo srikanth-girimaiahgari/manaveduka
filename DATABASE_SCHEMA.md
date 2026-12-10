@@ -19,3 +19,5 @@ For future migrations, preserve existing rows and volumes. Test additive changes
 ## Vendor availability and reservations
 
 `vendor_blocked_dates` stores one row per vendor account and blocked day. Booking and calendar writes share a lock on the associated vendor application, so a confirmed booking and a date block are mutually exclusive. Onboarded bookings use the stable listing identifier in `bookings.vendor`, with the booking-time display name stored in `bookings.vendor_name`. Earlier reservations still resolve through their original names.
+
+Profile photos are stored in `customers.photo` and `staff_accounts.photo` as bounded JPEG data. Vendor logos and portfolios use `vendor_media`, scoped by staff account. Uploads older than one day that are absent from the saved application are pruned on the next upload. The public media route serves only images referenced by active approved listings. `bookings.collected_platform_fee` defaults to zero and excludes demo or outstanding amounts from admin earnings.

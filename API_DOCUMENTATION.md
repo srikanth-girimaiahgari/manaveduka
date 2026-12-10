@@ -62,3 +62,9 @@ Directory actions are audited. An archived listing stays out of public results. 
 - `GET /api/vendor/calendar?month=YYYY-MM` returns the month's blocks and reservations for the signed-in vendor. `PUT /api/vendor/calendar` accepts `{ date, blocked }`. A reserved date returns `409 DATE_UNAVAILABLE`.
 - `GET /api/admin/overview` returns review, live, suspended, and archived counts. `GET /api/admin/vendors/:id/calendar?month=YYYY-MM` returns the listing calendar without customer contact details.
 - Use `listing:<listingId>` as the vendor key for wishlist, availability, and booking requests for an onboarded vendor. A booking also includes the displayed package `price`. If the vendor changes it before booking, checkout returns `409 PRICE_CHANGED`. Sample catalog requests still use their existing vendor names.
+
+### Reports and images
+
+- `GET /api/vendor/overview` returns confirmed reservation counts and booked value for the current calendar week and month in India Standard Time. `GET /api/admin/overview` includes total and live vendor counts by service and recorded platform fees.
+- Customers, vendors, and administrators use `GET`, `PUT`, and `DELETE` at their existing account route plus `/photo`. Upload requests use an `image/jpeg` body of at most 512 KiB. Profile photos require the owner's session.
+- `POST /api/vendor/media` accepts a JPEG under the same size limit and returns a URL to include in the vendor's logo or portfolio. The owner and administrators can see pending uploads. Customers can see attached images from active, approved, visible listings.

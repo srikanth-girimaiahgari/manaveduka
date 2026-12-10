@@ -1,5 +1,11 @@
 # Changelog
 
+## Appearance, photos, and dashboard reporting
+
+- Added shared Light, Dark, and System preferences with a mobile-friendly header control.
+- Added private profile photos for customers, vendors, and administrators, plus vendor logo and portfolio uploads.
+- Added weekly and monthly vendor booking totals, live vendor counts by service, and recorded platform fees.
+
 ## Vendor and admin dashboards
 
 - Approved vendors can maintain business details, portfolio links, fixed-price booking, and monthly availability.

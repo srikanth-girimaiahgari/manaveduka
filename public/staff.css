@@ -1,5 +1,5 @@
 .staff-language { margin-inline-start: auto; }
-.staff-language select { width: auto; border-radius: 999px; }
+.staff-language select { width: auto; border-radius: 999px; margin: 0; }
 .staff-main { max-width: 540px; padding-block-start: clamp(2rem, 7vw, 6rem); }
 .staff-panel { padding: clamp(1.25rem, 4vw, 2rem); border-radius: 1.15rem; border: 1px solid var(--line); background: var(--paper); }
 .staff-panel h1 { font-size: clamp(1.75rem, 5vw, 2.25rem); margin-bottom: 1rem; }
@@ -21,12 +21,30 @@
 .application-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .application-list { list-style: none; padding-inline-start: 0; }
 .application-list li { margin-block: .5rem; }
-#admin-navigation a, #vendor-navigation a { color: var(--wine); font-weight: 650; }
-#admin-navigation a[aria-current], #vendor-navigation a[aria-current] { text-decoration-thickness: .15em; text-underline-offset: .25em; }
+#admin-navigation a, #vendor-navigation a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .55rem .9rem; border: 1px solid var(--line); border-radius: .75rem; color: var(--wine); background: var(--paper); font-weight: 650; text-decoration: none; }
+#admin-navigation a:hover, #vendor-navigation a:hover { border-color: var(--wine); }
+#admin-navigation a[aria-current], #vendor-navigation a[aria-current] { background: var(--button-primary); border-color: transparent; color: #fff; }
 .listing-visibility { margin-block: 1.5rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.staff-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
-.staff-metrics > div { display: grid; gap: .2rem; padding: .8rem; border: 1px solid var(--line); border-radius: .8rem; background: #fff8ee; }
-.staff-metrics strong { font-size: 1.65rem; color: var(--wine); }
+#staff-overview { margin-top: 1.25rem; }
+.staff-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .75rem; }
+.staff-metrics > div { display: grid; align-content: space-between; gap: .45rem; padding: 1rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--paper); }
+.staff-metrics > div > span { font-size: .88rem; color: var(--muted); }
+.staff-metrics strong { font-size: clamp(1.2rem, 2vw, 1.85rem); color: var(--wine); overflow-wrap: anywhere; }
+.staff-metric-note { margin-block: .6rem 1rem; font-size: .86rem; color: var(--muted); }
+.service-metrics summary { color: var(--deep-wine); font-weight: 700; cursor: pointer; }
+.staff-services-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .5rem; margin-top: .8rem; }
+.staff-services-grid > div { padding: .65rem; border-radius: .65rem; background: var(--tinted); }
+.staff-services-grid h3 { font-size: .98rem; margin-bottom: .45rem; }
+.staff-service-figures { display: grid; gap: .2rem; }
+.staff-service-figures span { display: flex; justify-content: space-between; gap: .3rem; color: var(--muted); }
+.staff-services-grid strong { color: var(--wine); }
+.vendor-upload-preview { display: flex; flex-wrap: wrap; gap: .4rem; }
+.vendor-upload-preview img { width: 3.8rem; aspect-ratio: 1; border: 1px solid var(--line); border-radius: .5rem; }
+.staff-review-photo { width: 5rem; aspect-ratio: 1; border-radius: .5rem; margin-block: .35rem; }
+[data-theme="dark"] .staff-feedback { background: #4d2837; color: #ffd9e2; }
+[data-theme="dark"] .staff-success { background: #263a2e; color: #cbeed4; }
+[data-theme="dark"] :is(.application-status, .category-tag, .staff-calendar-grid [data-state="blocked"]) { background: var(--tinted); color: var(--wine); }
+[data-theme="dark"] :is(.application-status[data-status="approved"], .staff-calendar-grid [data-state="booked"]) { background: #263a2e; color: #cbeed4; }
 .application-history time, .application-list li > span { margin-inline-start: .65rem; color: var(--muted); font-size: .9rem; }
 .staff-calendar-panel { margin-block: 1rem; padding: .75rem; border: 1px solid var(--line); border-radius: .75rem; }
 .staff-calendar-panel summary, .application-list summary { cursor: pointer; }

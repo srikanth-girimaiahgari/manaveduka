@@ -323,5 +323,34 @@ Object.assign(te, {
   "Confirm booking": "బుకింగ్ నిర్ధారించండి",
   "The package price changed. Refresh the page to see the latest price.": "ప్యాకేజీ ధర మారింది. తాజా ధరను చూడటానికి పేజీని రిఫ్రెష్ చేయండి."
 });
+Object.assign(te, {
+  "Appearance": "రూపం",
+  "System": "పరికరం ప్రకారం",
+  "Light": "లైట్ మోడ్",
+  "Dark": "డార్క్ మోడ్",
+  "Upload profile photo": "ప్రొఫైల్ ఫోటోను అప్‌లోడ్ చేయండి",
+  "Remove photo": "ఫోటోను తొలగించండి",
+  "Profile photo saved.": "ప్రొఫైల్ ఫోటో సేవ్ అయింది.",
+  "Profile photo removed.": "ప్రొఫైల్ ఫోటో తొలగించబడింది.",
+  "Choose a valid photo in JPEG, PNG, WebP or AVIF format.": "JPEG, PNG, WebP లేదా AVIF ఫార్మాట్‌లో సరైన ఫోటోను ఎంచుకోండి.",
+  "The photo is too large. Choose a smaller image.": "ఫోటో చాలా పెద్దది. చిన్న ఫోటోను ఎంచుకోండి.",
+  "Your image library is full. Remove unused photos and try again later.": "మీ ఫోటోల నిల్వ నిండింది. ఉపయోగించని ఫోటోలను తొలగించి తర్వాత మళ్లీ ప్రయత్నించండి.",
+  "Upload business logo": "వ్యాపార లోగోను అప్‌లోడ్ చేయండి",
+  "Upload portfolio photos": "పోర్ట్‌ఫోలియో ఫోటోలను అప్‌లోడ్ చేయండి",
+  "Uploading photos…": "ఫోటోలు అప్‌లోడ్ అవుతున్నాయి…",
+  "Photos ready. Save the business profile to apply them.": "ఫోటోలు సిద్ధంగా ఉన్నాయి. వాటిని ఉపయోగించడానికి వ్యాపార ప్రొఫైల్‌ను సేవ్ చేయండి.",
+  "Choose up to eight portfolio photos.": "గరిష్ఠంగా ఎనిమిది పోర్ట్‌ఫోలియో ఫోటోలను ఎంచుకోండి.",
+  "Bookings this month": "ఈ నెల బుకింగ్‌లు",
+  "Booked value this month": "ఈ నెల బుకింగ్‌ల విలువ",
+  "Bookings this week": "ఈ వారం బుకింగ్‌లు",
+  "Booked value this week": "ఈ వారం బుకింగ్‌ల విలువ",
+  "Booked value covers confirmed reservations. Customers pay vendors directly.": "ఈ విలువలో నిర్ధారించిన బుకింగ్‌లు ఉన్నాయి. వినియోగదారులు నేరుగా సేవాదారులకు చెల్లిస్తారు.",
+  "Platform fees collected this month": "ఈ నెల వసూలైన ప్లాట్‌ఫామ్ రుసుము",
+  "Total platform fees collected": "మొత్తం వసూలైన ప్లాట్‌ఫామ్ రుసుము",
+  "Platform earnings reflect recorded fees from completed payments.": "పూర్తయిన చెల్లింపుల ద్వారా వసూలైన రుసుములు ప్లాట్‌ఫామ్ ఆదాయంగా చూపబడతాయి.",
+  "Vendors by service": "సేవల వారీగా సేవాదారులు",
+  "Total vendors": "మొత్తం సేవాదారులు",
+  "Live vendors": "ప్రచురిత సేవాదారులు"
+});
 const en = Object.fromEntries(Object.keys(te).map(key => [key, key]));
 function tr(key) { return (lang === 'Telugu' ? te : en)[key] ?? key; }

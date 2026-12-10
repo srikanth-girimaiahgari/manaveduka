@@ -1,4 +1,5 @@
 const catalog = require('./catalog.json');
+const { isJpeg, jpegBody, vendorMediaPattern } = require('./media-routes');
 const listingKey = /^listing:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const onlinePackage = 'Standard event package';
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -48,13 +49,13 @@ function normalizeProfile(input) {
   }
   if (clean.phone && !/^[6-9]\d{9}$/.test(clean.phone)) return null;
   if (clean.website && !validLink(clean.website)) return null;
-  if (clean.logo && !validLink(clean.logo)) return null;
+  if (clean.logo && !validLink(clean.logo) && !vendorMediaPattern.test(clean.logo)) return null;
   if (clean.instagram && (!validLink(clean.instagram) ||
       !['instagram.com', 'www.instagram.com'].includes(new URL(clean.instagram).hostname))) return null;
   for (const [name, max, valid] of [
     ['categories', categories.length, item => categories.includes(item)],
     ['serviceAreas', 12, item => boundedString(item, 100) && item.trim().length > 0],
-    ['portfolio', 8, validLink]
+    ['portfolio', 8, item => typeof item === 'string' && (validLink(item) || vendorMediaPattern.test(item))]
   ]) {
     const array = input[name] ?? [];
     if (!Array.isArray(array) || array.length > max || !array.every(valid)) return null;
@@ -79,6 +80,17 @@ function versionNumber(value) {
   return Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
 }
 
+async function saveWithVendorMedia(db, account, profile, save) {
+  const ids = [...new Set([profile.logo, ...profile.portfolio]
+    .filter(url => vendorMediaPattern.test(url)).map(url => url.split('/').at(-1)))];
+  if (!ids.length) return save(db);
+  return withCalendarTransaction(db, async client => {
+    await client.query('SELECT id FROM staff_accounts WHERE id = $1 FOR UPDATE', [account]);
+    const result = await client.query('SELECT id FROM vendor_media WHERE account_id = $1 AND id = ANY($2::uuid[])', [account, ids]);
+    return result.rowCount === ids.length ? save(client) : 'INVALID_IMAGE';
+  });
+}
+
 async function transition(db, { accountId, actorId, version, target, allowed, note = '' }) {
   const { rows: [application] } = await db.query(`
     WITH prior AS (
@@ -101,6 +113,43 @@ async function transition(db, { accountId, actorId, version, target, allowed, no
 
 function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
   if (role === 'vendor') {
+    app.get('/api/vendor/overview', route(async (req, res) => {
+      const { rows: [metrics] } = await db.query(`
+        WITH periods AS (
+          SELECT date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AS month_start,
+            date_trunc('week', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata' AS week_start
+        )
+        SELECT count(b.id) FILTER (WHERE b.created_at >= p.month_start)::int AS "monthBookings",
+          COALESCE(sum(b.total) FILTER (WHERE b.created_at >= p.month_start), 0)::text AS "monthValue",
+          count(b.id) FILTER (WHERE b.created_at >= p.week_start)::int AS "weekBookings",
+          COALESCE(sum(b.total) FILTER (WHERE b.created_at >= p.week_start), 0)::text AS "weekValue"
+        FROM periods p LEFT JOIN vendor_applications a ON a.account_id = $1
+        LEFT JOIN bookings b ON b.vendor = 'listing:' || a.listing_id::text
+          AND b.created_at >= LEAST(p.month_start, p.week_start)
+      `, [req.staff.account.id]);
+      res.json(metrics);
+    }));
+    app.post('/api/vendor/media', sameOrigin, jpegBody, route(async (req, res) => {
+      if (!isJpeg(req.body)) return error(res, 400, 'INVALID_IMAGE');
+      const account = req.staff.account.id;
+      const media = await withCalendarTransaction(db, async client => {
+        await client.query('SELECT id FROM staff_accounts WHERE id = $1 FOR UPDATE', [account]);
+        await client.query(`
+          DELETE FROM vendor_media m WHERE account_id = $1 AND created_at < now() - interval '1 day'
+            AND NOT EXISTS (SELECT 1 FROM vendor_applications p WHERE p.account_id = m.account_id
+              AND (p.profile->>'logo' = '/media/vendor/' || m.id::text
+                OR (p.profile->'portfolio') ? ('/media/vendor/' || m.id::text)))
+        `, [account]);
+        const { rows: [created] } = await client.query(`
+          INSERT INTO vendor_media (account_id, image)
+          SELECT $1, $2 WHERE (SELECT count(*) FROM vendor_media WHERE account_id = $1) < 28
+          RETURNING id
+        `, [account, req.body]);
+        return created;
+      });
+      if (!media) return error(res, 409, 'MEDIA_LIMIT');
+      res.status(201).json({ url: '/media/vendor/' + media.id });
+    }));
     app.get('/api/vendor/application', route(async (req, res) => {
       const { rows: [application] } = await db.query(
         `SELECT ${applicationFields} FROM vendor_applications WHERE account_id = $1`, [req.staff.account.id]);
@@ -116,8 +165,11 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
            ON CONFLICT DO NOTHING RETURNING ${applicationFields}`
         : `UPDATE vendor_applications SET profile = $2, version = version + 1, updated_at = now()
            WHERE account_id = $1 AND version = $3 AND status = ANY($4::text[]) RETURNING ${applicationFields}`;
-      const { rows: [application] } = await db.query(query,
-        version === 0 ? [id, profile] : [id, profile, version, editable]);
+      const application = await saveWithVendorMedia(db, id, profile, async client => {
+        const { rows } = await client.query(query, version === 0 ? [id, profile] : [id, profile, version, editable]);
+        return rows[0];
+      });
+      if (application === 'INVALID_IMAGE') return error(res, 400, 'INVALID_IMAGE');
       if (!application) return error(res, 409, 'APPLICATION_CHANGED');
       res.json(application);
     }));
@@ -139,7 +191,9 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
       const clean = normalizeProfile(profile);
       if (!clean || !complete(clean)) return error(res, 400, 'INVALID_APPLICATION');
       const id = req.staff.account.id;
-      const updated = await manageListing(db, id, id, version, 'vendor_edit', '', clean);
+      const updated = await saveWithVendorMedia(db, id, clean, client =>
+        manageListing(client, id, id, version, 'vendor_edit', '', clean));
+      if (updated === 'INVALID_IMAGE') return error(res, 400, 'INVALID_IMAGE');
       if (!updated) return error(res, 409, 'APPLICATION_CHANGED');
       res.json(updated);
     }));
@@ -179,7 +233,22 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
         count(*) FILTER (WHERE archived_at IS NOT NULL)::int AS archived
       FROM vendor_applications JOIN staff_accounts a ON a.id = account_id
     `);
-    res.json(counts);
+    const [{ rows: byService }, { rows: [fees] }] = await Promise.all([
+      db.query(`
+        SELECT service.category, count(*)::int AS total, count(*) FILTER (WHERE p.status = 'approved')::int AS count
+        FROM vendor_applications p JOIN staff_accounts a ON a.id = p.account_id AND a.active
+        CROSS JOIN LATERAL jsonb_array_elements_text(p.profile->'categories') AS service(category)
+        WHERE p.archived_at IS NULL GROUP BY service.category
+      `),
+      db.query(`
+        SELECT COALESCE(sum(collected_platform_fee), 0)::text AS "totalFees",
+          COALESCE(sum(collected_platform_fee) FILTER (WHERE created_at >=
+            date_trunc('month', now() AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'), 0)::text AS "monthFees"
+        FROM bookings WHERE collected_platform_fee > 0
+      `)
+    ]);
+    const serviceCounts = new Map(byService.map(item => [item.category, item]));
+    res.json({ ...counts, ...fees, services: categories.map(category => serviceCounts.get(category) ?? { category, count: 0, total: 0 }) });
   }));
   app.get('/api/admin/vendors/:id/calendar', route((req, res) => {
     const id = Number(req.params.id);
@@ -270,7 +339,9 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
     if (!current) return error(res, 409, 'APPLICATION_CHANGED');
     const updatedProfile = normalizeProfile({ ...current.profile, ...profile });
     if (!updatedProfile || !complete(updatedProfile)) return error(res, 400, 'INVALID_APPLICATION');
-    const updated = await manageListing(db, id, req.staff.account.id, version, 'edit', note.trim(), updatedProfile);
+    const updated = await saveWithVendorMedia(db, id, updatedProfile, client =>
+      manageListing(client, id, req.staff.account.id, version, 'edit', note.trim(), updatedProfile));
+    if (updated === 'INVALID_IMAGE') return error(res, 400, 'INVALID_IMAGE');
     if (!updated) return error(res, 409, 'APPLICATION_CHANGED');
     res.json(updated);
   }));

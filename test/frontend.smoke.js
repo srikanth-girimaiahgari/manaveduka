@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomInt } = require('node:crypto');
+const path = require('node:path');
 const { chromium } = require('playwright');
 
 const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
@@ -13,10 +14,29 @@ async function main() {
       const mobile = width < 700;
       const page = await browser.newPage({ viewport: { width, height } });
       const errors = [];
+      await page.emulateMedia({ colorScheme: 'dark' });
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(base);
       await page.locator('.hero-photo').evaluate(img => img.decode());
       await page.getByRole('heading', { name: 'Find local event pros' }).waitFor();
+      assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+      if (width === 1920 || width === 390) {
+        const appearance = page.getByLabel('Appearance', { exact: true });
+        await appearance.click();
+        await page.getByRole('button', { name: 'Light', exact: true }).click();
+        await page.reload();
+        await page.getByRole('heading', { name: 'Find local event pros' }).waitFor();
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+        await appearance.click();
+        await page.getByRole('button', { name: 'Dark', exact: true }).click();
+        await page.emulateMedia({ colorScheme: 'light' });
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+        await appearance.click();
+        await page.getByRole('button', { name: 'System', exact: true }).click();
+        assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+      }
       assert.equal(await page.locator('.service').count(), 7);
       assert.deepEqual((await page.locator('.service').allTextContents()).map(text => text.trim()).slice(1, 3),
         ['Photographers', 'Reels Makers']);
@@ -111,11 +131,18 @@ async function main() {
     await page.getByLabel('Full name').fill('Updated Browser Fixture');
     await page.getByRole('button', { name: 'Save profile' }).click();
     await page.getByText('Profile updated', { exact: true }).waitFor();
-    const languageTrigger = page.locator('header .language summary');
+    await page.locator('#customer-photo input[type=file]').setInputFiles(path.join(__dirname, '../public/portfolio/fresh15.jpg'));
+    await page.getByText('Profile photo saved.', { exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole('button', { name: 'Profile', exact: true }).click();
+    await page.locator('#customer-photo img').evaluate(img => img.decode());
+    await page.getByRole('button', { name: 'Remove photo', exact: true }).click();
+    await page.getByText('Profile photo removed.', { exact: true }).waitFor();
+    const languageTrigger = page.locator('[data-language-menu="header"] summary');
     await languageTrigger.focus();
     await languageTrigger.press('Enter');
     await languageTrigger.press('Escape');
-    assert.equal(await page.locator('header .language').evaluate(el => el.open), false);
+    assert.equal(await page.locator('[data-language-menu="header"]').evaluate(el => el.open), false);
     const profileMenu = page.locator('[data-language-menu="profile"]');
     const profileTrigger = profileMenu.locator('summary');
     await profileTrigger.press('ArrowDown');

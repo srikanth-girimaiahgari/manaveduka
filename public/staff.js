@@ -53,6 +53,11 @@ function renderStaffLabels() {
   document.querySelectorAll('.application-history time').forEach(element => {
     element.textContent = timeFormat.format(new Date(element.dateTime));
   });
+  document.querySelectorAll('[data-metric]').forEach(element => {
+    element.textContent = new Intl.NumberFormat(lang === 'Telugu' ? 'te-IN' : 'en-IN', element.dataset.money
+      ? { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }
+      : {}).format(Number(element.dataset.metric));
+  });
   feedbackElement.hidden = !feedbackKey;
   if (feedbackKey) feedbackElement.textContent = tr(feedbackKey);
 }
@@ -77,8 +82,10 @@ languageControl.addEventListener('change', () => {
   lang = languageControl.value;
   localStorage.setItem('mv_language', lang);
   renderStaffLabels();
+  mountThemeMenu(document.querySelector('[data-appearance]'));
 });
 renderStaffLabels();
+mountThemeMenu(document.querySelector('[data-appearance]'));
 
 if (isDashboard) {
   document.querySelectorAll('#admin-navigation a, #vendor-navigation a').forEach(link => {
@@ -88,9 +95,12 @@ if (isDashboard) {
   staffRequest('me').then(async account => {
     document.querySelector('#staff-email').textContent = account.email;
     document.querySelector('#staff-account').hidden = false;
+    mountProfilePhoto(document.querySelector('#staff-photo'), {
+      endpoint: `/api/${role}/me/photo`, name: account.email, hasPhoto: account.hasPhoto
+    });
     if (role === 'admin') document.querySelector('#admin-navigation').hidden = false;
     else document.querySelector('#vendor-navigation').hidden = false;
-    await openStaffWorkspace(role);
+    await Promise.all([openStaffWorkspace(role), loadStaffOverview(role)]);
   }).catch(error => {
     if (['SIGN_IN_REQUIRED', 'ROLE_REQUIRED'].includes(error.message)) window.location.replace(`/${role}/login`);
     else showStaffError(error.message);

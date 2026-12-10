@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const catalog = require('./catalog.json');
 const { approvedListings, withCalendarTransaction, findBookableVendor, validDate, today } = require('./vendor-onboarding');
+const { registerPublicMedia, registerProfilePhoto, sameOrigin } = require('./media-routes');
 
 const app = express();
 const db = new Pool(process.env.DATABASE_URL
@@ -23,6 +24,7 @@ const validEmail = value => typeof value === 'string' && value.length <= 254 &&
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '32kb' }));
+registerPublicMedia(app, db, { route, hash });
 app.get('/health', route(async (req, res) => {
   await db.query('SELECT 1');
   res.json({ ok: true });
@@ -59,11 +61,11 @@ app.post('/api/login', route(async (req, res) => {
       INSERT INTO customers (phone, name, email)
       SELECT $1, $2, $3 WHERE $2::text IS NOT NULL
       ON CONFLICT (phone) DO UPDATE SET phone = EXCLUDED.phone
-      RETURNING id, phone, name, email, location, language
+      RETURNING id, phone, name, email, location, language, photo IS NOT NULL AS "hasPhoto"
     ), account AS (
       SELECT * FROM registered
       UNION ALL
-      SELECT id, phone, name, email, location, language FROM customers
+      SELECT id, phone, name, email, location, language, photo IS NOT NULL FROM customers
         WHERE phone = $1 AND $2::text IS NULL
     ), session AS (
       INSERT INTO sessions (token, customer_id)
@@ -85,7 +87,7 @@ app.use('/api', route(async (req, res, next) => {
   const token = (req.headers.cookie || '').match(/(?:^|;\s*)mv_session=([a-f0-9]{64})(?:;|$)/)?.[1];
   if (!token) return error(res, 401, 'SIGN_IN_REQUIRED');
   const { rows: [customer] } = await db.query(`
-    SELECT c.id, c.phone, c.name, c.email, c.location, c.language
+    SELECT c.id, c.phone, c.name, c.email, c.location, c.language, c.photo IS NOT NULL AS "hasPhoto"
     FROM customers c JOIN sessions s ON c.id = s.customer_id
     WHERE s.token = $1 AND s.created_at > now() - interval '1 day'
   `, [hash(token)]);
@@ -102,6 +104,9 @@ app.post('/api/logout', route(async (req, res) => {
   }).json({ ok: true });
 }));
 app.get('/api/me', (req, res) => res.json(req.user));
+registerProfilePhoto(app, db, {
+  path: '/api/me/photo', role: 'customer', accountId: req => req.user.id, route, error, sameOrigin
+});
 app.put('/api/me', route(async (req, res) => {
   const { name, email = '', location = '', language } = req.body ?? {};
   if (!validName(name) || !validEmail(email) || typeof location !== 'string' ||
@@ -110,7 +115,7 @@ app.put('/api/me', route(async (req, res) => {
   }
   const { rows: [customer] } = await db.query(`
     UPDATE customers SET name = $1, email = $2, location = $3, language = $4
-    WHERE id = $5 RETURNING id, phone, name, email, location, language
+    WHERE id = $5 RETURNING id, phone, name, email, location, language, photo IS NOT NULL AS "hasPhoto"
   `, [name.trim(), email, location.trim(), language, req.user.id]);
   res.json({ ok: true, customer });
 }));

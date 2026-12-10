@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
+const fs = require('node:fs');
 const test = require('node:test');
 const { Pool } = require('pg');
 const { provisionAccount } = require('./staff-credentials');
@@ -38,6 +39,7 @@ test('vendors own their applications and only approved listings become public', 
         await db.query('DELETE FROM customers WHERE id = $1', [customerId]);
       }
       await db.query('DELETE FROM vendor_blocked_dates WHERE account_id = ANY($1::integer[])', [ids]);
+      await db.query('DELETE FROM vendor_media WHERE account_id = ANY($1::integer[])', [ids]);
       await db.query('DELETE FROM vendor_review_events WHERE account_id = ANY($1::integer[])', [ids]);
       await db.query('DELETE FROM vendor_applications WHERE account_id = ANY($1::integer[])', [ids]);
       await db.query('DELETE FROM staff_sessions WHERE account_id = ANY($1::integer[])', [ids]);
@@ -60,13 +62,24 @@ test('vendors own their applications and only approved listings become public', 
   const vendor = await create('vendor', 'vendor');
   const second = await create('vendor', 'second');
   const admin = await create('admin', 'reviewer');
+  const jpeg = fs.readFileSync('./public/portfolio/fresh15.jpg');
+  const upload = await fetch(base + '/api/vendor/media', {
+    method: 'POST', headers: { Cookie: vendor.cookie, 'Content-Type': 'image/jpeg' }, body: jpeg
+  });
+  assert.equal(upload.status, 201);
+  const { url: uploadedPhoto } = await upload.json();
+  const viewPhoto = cookie => fetch(base + uploadedPhoto, { headers: cookie ? { Cookie: cookie } : {} });
+  assert.equal((await viewPhoto()).status, 404);
+  assert.equal((await viewPhoto(second.cookie)).status, 404);
+  assert.equal((await viewPhoto(vendor.cookie)).status, 200);
+  assert.equal((await viewPhoto(admin.cookie)).status, 200);
   const businessName = `Onboarding Fixture ${key}`;
   const profile = {
     businessName, ownerName: 'Private Owner', phone: '6000000000', address: 'Private Address',
     state: 'Telangana', district: 'Nizamabad', city: 'Armoor', serviceAreas: ['Armoor', 'Nizamabad'],
     categories: ['Reels Makers', 'Photographers'], startingPrice: 4500, experience: 2,
     description: 'Event coverage and edited reels.', instagram: 'https://www.instagram.com/example/',
-    portfolio: ['https://example.invalid/portfolio']
+    portfolio: ['https://example.invalid/portfolio'], logo: uploadedPhoto
   };
   const applicationUrl = '/api/vendor/application';
   const reviewUrl = `/api/admin/applications/${vendor.id}`;
@@ -80,6 +93,7 @@ test('vendors own their applications and only approved listings become public', 
   await request(applicationUrl, 403, { cookie: admin.cookie });
   await request(reviewUrl, 403, { cookie: vendor.cookie });
   await save(0, { ...profile, portfolio: ['javascript:alert(1)'] }, 400);
+  await request(applicationUrl, 400, { method: 'PUT', body: { profile, version: 0 }, cookie: second.cookie });
   const draft = (await save(0, { businessName })).json;
   assert.equal(draft.status, 'draft');
   await request(reviewUrl, 404, { cookie: admin.cookie });
@@ -113,6 +127,7 @@ test('vendors own their applications and only approved listings become public', 
   const approved = decisions.find(result => result.status === 200).json;
   await review('rejected', pending.version, 409, 'Stale decision');
   assert.equal(approved.status, 'approved');
+  assert.deepEqual(Buffer.from(await (await viewPhoto()).arrayBuffer()), jpeg);
   const listings = await published();
   assert.deepEqual(listings.map(item => item.category).sort(), ['Photographers', 'Reels Makers']);
   assert.equal(new Set(listings.map(item => item.listingId)).size, 1);
@@ -150,6 +165,7 @@ test('vendors own their applications and only approved listings become public', 
   await visibility('archive', edited.version, '', 400);
   const archived = (await visibility('archive', edited.version, 'Business stopped taking requests.')).json;
   assert.ok(archived.archived_at);
+  assert.equal((await viewPhoto()).status, 404);
   assert.deepEqual(await published(), []);
   await update({ startingPrice: 6000 }, archived.version, 409);
   await review('suspended', archived.version, 409, 'Already archived');
@@ -164,13 +180,14 @@ test('vendors own their applications and only approved listings become public', 
   assert.deepEqual(managementHistory.rows.map(item => item.action), ['listing_edited', 'listing_archived', 'listing_restored']);
   assert.ok(managementHistory.rows.every(item => item.actor_id === admin.id));
 
-  const editOwn = (cookie, version, status) => request('/api/vendor/listing', status, {
+  const editOwn = (cookie, version, status, logo = uploadedPhoto) => request('/api/vendor/listing', status, {
     method: 'PUT', cookie, body: {
-      version, profile: { ...profile, businessName: businessName + ' Studio', onlinePrice: 6500,
+      version, profile: { ...profile, logo, businessName: businessName + ' Studio', onlinePrice: 6500,
         portfolio: ['https://example.invalid/latest.jpg'] }
     }
   });
-  await editOwn(second.cookie, restored.version, 409);
+  await editOwn(second.cookie, restored.version, 400);
+  await editOwn(second.cookie, restored.version, 409, '');
   await editOwn(vendor.cookie, edited.version, 409);
   await editOwn(vendor.cookie, restored.version, 200);
   const updatedCatalog = (await request('/api/vendors', 200)).json;
@@ -212,6 +229,15 @@ test('vendors own their applications and only approved listings become public', 
   const booking = (await book(date, 6500, 201)).json;
   assert.equal(booking.total, 6500);
   assert.equal(booking.vendor, updatedListing.name);
+  const vendorMetrics = (await request('/api/vendor/overview', 200, { cookie: vendor.cookie })).json;
+  assert.equal(vendorMetrics.monthBookings, 1);
+  assert.equal(vendorMetrics.weekBookings, 1);
+  assert.equal(vendorMetrics.monthValue, '6500');
+  assert.equal(vendorMetrics.weekValue, '6500');
+  const adminMetrics = (await request('/api/admin/overview', 200, { cookie: admin.cookie })).json;
+  const reels = adminMetrics.services.find(item => item.category === 'Reels Makers');
+  assert.ok(reels.count >= 1 && reels.total >= reels.count);
+  assert.equal(adminMetrics.totalFees, '0');
   await changeDate(date, true, 409);
   const month = '?month=' + date.slice(0, 7);
   const ownCalendar = (await request(calendar + month, 200, { cookie: vendor.cookie })).json;

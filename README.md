@@ -64,3 +64,7 @@ Approved vendors can edit their business profile and add up to eight HTTPS portf
 Administrators can see review and listing counts at `/admin/dashboard`, then search, edit, archive, restore, and inspect availability at `/admin/vendors`. Vendor profile edits appear in listing history. Admin calendar views omit customer contact details.
 
 The container runs with production staff cookie settings when launched with `NODE_ENV=production` behind HTTPS. Customer sign-in still needs a production OTP provider, and the development OTP is disabled in production. The Netlify preview is a static catalog.
+
+The header's appearance control offers Light, Dark, and System across the marketplace and both staff portals. Signed-in customers, vendors, and administrators can upload or remove a private profile photo. Vendors can upload a business logo and up to eight work photos during application or listing edits. Images become public when they are attached to an approved, visible listing.
+
+Vendor dashboards show confirmed bookings and their value for the current week and month in India Standard Time. These amounts reflect reservations, with payment arranged directly. Admin reports show active approved vendors by service and recorded platform fees. The database currently records no collected fees because checkout has no integrated payment provider.

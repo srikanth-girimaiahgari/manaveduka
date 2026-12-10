@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomInt, randomUUID } = require('node:crypto');
+const path = require('node:path');
 const { chromium } = require('playwright');
 
 const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
@@ -15,6 +16,7 @@ async function run() {
   const business = `Onboarding Browser ${key}`;
   const email = `vendor-${key}@example.invalid`;
   const password = randomUUID();
+  const photo = path.join(__dirname, '../public/portfolio/fresh15.jpg');
   const vendor = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const admin = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   const customer = await browser.newPage();
@@ -30,11 +32,17 @@ async function run() {
     await vendor.getByRole('button', { name: 'Create a vendor account' }).click();
     await vendor.waitForURL('**/vendor/login');
     await signIn(vendor, email, password, 'vendor');
+    await vendor.getByLabel('Appearance', { exact: true }).click();
+    await vendor.getByRole('button', { name: 'Dark', exact: true }).click();
+    await vendor.locator('#staff-photo input[type=file]').setInputFiles(photo);
+    await vendor.getByText('Profile photo saved.', { exact: true }).waitFor();
 
     await vendor.getByLabel('Business name').fill(business);
     await vendor.getByRole('button', { name: 'Save draft' }).click();
     await vendor.getByText('Draft saved.', { exact: true }).waitFor();
     await vendor.reload();
+    assert.equal(await vendor.locator('html').getAttribute('data-theme'), 'dark');
+    await vendor.locator('#staff-photo img').evaluate(img => img.decode());
     await vendor.getByLabel('Business name').waitFor();
     assert.equal(await vendor.getByLabel('Business name').inputValue(), business);
     for (const [label, value] of [
@@ -44,6 +52,10 @@ async function run() {
       ['Years of experience', '2'], ['Starting price (₹)', '4500'], ['Business description', 'Event reels']
     ]) await vendor.getByLabel(label, { exact: true }).fill(value);
     await vendor.getByRole('checkbox', { name: 'Reels Makers' }).check();
+    await vendor.getByLabel('Upload business logo', { exact: true }).setInputFiles(photo);
+    await vendor.getByText('Photos ready. Save the business profile to apply them.', { exact: true }).waitFor();
+    await vendor.getByLabel('Upload portfolio photos', { exact: true }).setInputFiles(photo);
+    await vendor.locator('.application-categories .vendor-upload-preview img').evaluate(img => img.decode());
     await vendor.getByRole('button', { name: 'Submit for review' }).click();
     await vendor.getByText('Application submitted.', { exact: true }).waitFor();
 
@@ -54,6 +66,10 @@ async function run() {
 
     await admin.goto(base + '/admin/login');
     await signIn(admin, adminEmail, adminPassword, 'admin');
+    await admin.getByLabel('Appearance', { exact: true }).click();
+    await admin.getByRole('button', { name: 'Dark', exact: true }).click();
+    await admin.locator('#staff-photo input[type=file]').setInputFiles(photo);
+    await admin.getByText('Profile photo saved.', { exact: true }).waitFor();
     await admin.getByRole('button', { name: business }).click();
     await admin.getByText('Private Browser Owner', { exact: true }).waitFor();
     await admin.getByLabel('Review action').selectOption('approved');
@@ -67,12 +83,14 @@ async function run() {
     const listing = customer.locator('.vendor-card').filter({ has: customer.getByRole('heading', { name: business }) });
     await listing.getByRole('button', { name: 'View profile' }).click();
     await customer.getByRole('heading', { name: business, exact: true }).waitFor();
+    await customer.locator('.listing-work img').first().evaluate(img => img.decode());
     await customer.getByText('Online booking will be available when this vendor adds packages.', { exact: true }).waitFor();
     assert.equal(await customer.getByText('Private Browser Owner', { exact: true }).count(), 0);
     assert.equal(await customer.getByText('Private Browser Address', { exact: true }).count(), 0);
 
     await vendor.getByLabel('Online package price (₹)').fill('6500');
-    await vendor.getByLabel('Portfolio links (one per line)').fill('https://example.invalid/recent-work.jpg');
+    const photoLink = await vendor.getByLabel('Portfolio links (one per line)').inputValue();
+    assert.match(photoLink, /^\/media\/vendor\//);
     await vendor.getByRole('button', { name: 'Save listing' }).click();
     await vendor.getByText('Listing updated', { exact: true }).waitFor();
     await vendor.getByRole('link', { name: 'Availability calendar' }).click();
@@ -84,7 +102,7 @@ async function run() {
     await customer.reload();
     await customer.getByRole('button', { name: 'Reels Makers' }).click();
     await listing.getByRole('button', { name: 'View profile' }).click();
-    assert.equal(await customer.locator('.listing-work img').getAttribute('src'), 'https://example.invalid/recent-work.jpg');
+    assert.equal(await customer.locator('.listing-work img').getAttribute('src'), photoLink);
     await customer.getByRole('button', { name: 'View packages' }).click();
     await customer.getByRole('button', { name: 'Select package' }).click();
     await customer.getByLabel('Event date').fill(date);
@@ -141,6 +159,10 @@ async function run() {
     await vendor.reload();
     await vendor.getByText('Booking details', { exact: true }).click();
     await vendor.getByText('Browser fixture venue', { exact: true }).waitFor();
+    await vendor.locator('.staff-metrics > div').filter({ hasText: 'Booked value this week' }).getByText(/6,500/).waitFor();
+    await admin.getByRole('link', { name: 'Vendor applications' }).click();
+    await admin.locator('.staff-services-grid').getByText('Reels Makers', { exact: true }).waitFor();
+    await admin.locator('.staff-metrics > div').filter({ hasText: 'Total platform fees collected' }).getByText(/₹0/).waitFor();
     for (const page of [vendor, admin]) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log('PASS browser onboarding, vendor editing, calendar, customer booking and admin moderation');

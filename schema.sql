@@ -69,3 +69,16 @@ CREATE TABLE IF NOT EXISTS vendor_blocked_dates (
   event_date date NOT NULL,
   PRIMARY KEY (account_id, event_date)
 );
+
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS photo bytea;
+ALTER TABLE staff_accounts ADD COLUMN IF NOT EXISTS photo bytea;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS collected_platform_fee integer NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS bookings_vendor_created_at_idx ON bookings (vendor, created_at);
+
+CREATE TABLE IF NOT EXISTS vendor_media (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  account_id integer NOT NULL REFERENCES staff_accounts(id),
+  image bytea NOT NULL CHECK (octet_length(image) <= 524288),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS vendor_media_account_idx ON vendor_media (account_id);

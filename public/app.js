@@ -177,7 +177,7 @@ document.addEventListener('click', ({ target }) => {
 });
 
 app.addEventListener('keydown', event => {
-  const menu = event.target.closest('.language');
+  const menu = event.target.closest('[data-language-menu]');
   if (!menu) return;
   if (event.key === 'Escape' && menu.open) {
     event.preventDefault();
@@ -221,6 +221,7 @@ function selectVendor(index) {
 }
 
 function vendorLogo(item) {
+  if (item.logo) return `<img class="vendor-logo vendor-image" src="${esc(item.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
   const index = catalog.indexOf(item);
   const initials = item.name.split(' ').filter(word => !['by', 'with'].includes(word))
     .slice(0, 3).map(word => word[0]).join('');
@@ -529,7 +530,7 @@ function screen() {
     }
     case 'profile':
       return heading('My profile') + `<div class="profile-language"><span>${t('Preferred language')}</span>
-        ${languageMenu('profile')}</div>` + (profile ? `<form onsubmit="event.preventDefault();saveProfile(this,event.submitter)">
+        ${languageMenu('profile')}</div>` + (profile ? `<div id="customer-photo"></div><form onsubmit="event.preventDefault();saveProfile(this,event.submitter)">
         ${field('Full name','name',profile.name,'required minlength="2" maxlength="100" autocomplete="name"')}
         ${field('Mobile number','phone',profile.phone,'type="tel" readonly')}
         ${field('Email (optional)','email',profile.email,'type="email" maxlength="254" autocomplete="email"')}
@@ -576,10 +577,15 @@ function render() {
       <img src="/assets/branding/${lang === 'Telugu' ? 'logo-telugu.png' : 'logo-transparent.png'}" alt="${t('Mana Veduka')}">
     </picture></button>
     <nav aria-label="${t('Main navigation')}">${nav}</nav>
-    ${languageMenu()}</div></header>
+    <div class="header-preferences">${languageMenu()}<div data-appearance></div></div></div></header>
     <main>${navItems.some(([target]) => target === page) ? '' :
       `<button class="back alt" onclick="back()">← ${t('Back')}</button>`}
     <div id="feedback" role="status" tabindex="-1" hidden></div>${screen()}</main>`;
+  mountThemeMenu(app.querySelector('[data-appearance]'));
+  if (page === 'profile' && profile) mountProfilePhoto(app.querySelector('#customer-photo'), {
+    endpoint: '/api/me/photo', name: profile.name, hasPhoto: profile.hasPhoto,
+    onChange: value => { if (profile) profile.hasPhoto = value; }
+  });
   window.scrollTo(0, 0);
 }
 
