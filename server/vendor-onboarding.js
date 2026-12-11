@@ -1,5 +1,6 @@
 const catalog = require('../data/catalog.json');
 const { isJpeg, jpegBody, vendorMediaPattern } = require('./media-routes');
+const { instagramUsername, discoverInstagram, instagramPhoto } = require('./instagram');
 const listingKey = /^listing:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const onlinePackage = 'Standard event package';
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -111,8 +112,56 @@ async function transition(db, { accountId, actorId, version, target, allowed, no
   return application;
 }
 
-function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
+function saveVendorMedia(db, account, image) {
+  return withCalendarTransaction(db, async client => {
+    await client.query('SELECT id FROM staff_accounts WHERE id = $1 FOR UPDATE', [account]);
+    await client.query(`
+      DELETE FROM vendor_media m WHERE account_id = $1 AND created_at < now() - interval '1 day'
+        AND NOT EXISTS (SELECT 1 FROM vendor_applications p WHERE p.account_id = m.account_id
+          AND (p.profile->>'logo' = '/media/vendor/' || m.id::text
+            OR (p.profile->'portfolio') ? ('/media/vendor/' || m.id::text)))
+    `, [account]);
+    const { rows: [created] } = await client.query(`
+      INSERT INTO vendor_media (account_id, image)
+      SELECT $1, $2 WHERE (SELECT count(*) FROM vendor_media WHERE account_id = $1) < 28
+      RETURNING id
+    `, [account, image]);
+    return created;
+  });
+}
+
+function registerVendorOnboarding(app, db, { role, route, error, sameOrigin, allowAttempt }) {
   if (role === 'vendor') {
+    const suggestions = new Map();
+    app.post('/api/vendor/instagram-import', sameOrigin, route(async (req, res) => {
+      const username = instagramUsername(req.body?.instagram);
+      if (!username) return error(res, 400, 'INVALID_INSTAGRAM_PROFILE');
+      const account = req.staff.account.id;
+      const attempt = await allowAttempt(req, 'instagram-discovery:' + account);
+      if (attempt.attempts > 15) return error(res, 429, 'INSTAGRAM_BUSY');
+      let profile;
+      try { profile = await discoverInstagram(username); } catch (err) {
+        if (err.message === 'INSTAGRAM_PROFILE_UNAVAILABLE') return error(res, 404, err.message);
+        if (err.message === 'INSTAGRAM_BUSY') return error(res, 429, err.message);
+        return error(res, 503, err.message === 'INSTAGRAM_NOT_CONFIGURED' ? err.message : 'INSTAGRAM_UNAVAILABLE');
+      }
+      suggestions.delete(account);
+      if (suggestions.size >= 256) suggestions.delete(suggestions.keys().next().value);
+      suggestions.set(account, { until: Date.now() + 10 * 60 * 1000, images: new Set([profile.logo, ...profile.photos].filter(Boolean)) });
+      res.json(profile);
+    }));
+    app.post('/api/vendor/instagram-photo', sameOrigin, route(async (req, res) => {
+      const account = req.staff.account.id;
+      const suggestion = suggestions.get(account);
+      const url = req.body?.url;
+      if (!suggestion || suggestion.until < Date.now() || !suggestion.images.delete(url)) return error(res, 400, 'INSTAGRAM_IMAGE_EXPIRED');
+      let image;
+      try { image = await instagramPhoto(url); } catch { }
+      if (!isJpeg(image)) return error(res, 422, 'INSTAGRAM_IMAGE_UNAVAILABLE');
+      const media = await saveVendorMedia(db, account, image);
+      if (!media) return error(res, 409, 'MEDIA_LIMIT');
+      res.status(201).json({ url: '/media/vendor/' + media.id });
+    }));
     app.get('/api/vendor/overview', route(async (req, res) => {
       const { rows: [metrics] } = await db.query(`
         WITH periods AS (
@@ -132,21 +181,7 @@ function registerVendorOnboarding(app, db, { role, route, error, sameOrigin }) {
     app.post('/api/vendor/media', sameOrigin, jpegBody, route(async (req, res) => {
       if (!isJpeg(req.body)) return error(res, 400, 'INVALID_IMAGE');
       const account = req.staff.account.id;
-      const media = await withCalendarTransaction(db, async client => {
-        await client.query('SELECT id FROM staff_accounts WHERE id = $1 FOR UPDATE', [account]);
-        await client.query(`
-          DELETE FROM vendor_media m WHERE account_id = $1 AND created_at < now() - interval '1 day'
-            AND NOT EXISTS (SELECT 1 FROM vendor_applications p WHERE p.account_id = m.account_id
-              AND (p.profile->>'logo' = '/media/vendor/' || m.id::text
-                OR (p.profile->'portfolio') ? ('/media/vendor/' || m.id::text)))
-        `, [account]);
-        const { rows: [created] } = await client.query(`
-          INSERT INTO vendor_media (account_id, image)
-          SELECT $1, $2 WHERE (SELECT count(*) FROM vendor_media WHERE account_id = $1) < 28
-          RETURNING id
-        `, [account, req.body]);
-        return created;
-      });
+      const media = await saveVendorMedia(db, account, req.body);
       if (!media) return error(res, 409, 'MEDIA_LIMIT');
       res.status(201).json({ url: '/media/vendor/' + media.id });
     }));

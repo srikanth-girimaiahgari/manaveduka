@@ -38,6 +38,15 @@ async function run() {
     await vendor.getByText('Profile photo saved.', { exact: true }).waitFor();
 
     await vendor.getByLabel('Business name').fill(business);
+    await vendor.route('**/api/vendor/instagram-import', route => route.fulfill({ json: {
+      instagram: 'https://www.instagram.com/fixture.studio/', businessName: 'Suggested Studio',
+      description: 'Imported biography', website: '', logo: null, photos: []
+    } }));
+    await vendor.getByLabel('Instagram profile link').fill('https://www.instagram.com/fixture.studio/');
+    await vendor.getByRole('button', { name: 'Find Instagram details' }).click();
+    await vendor.getByRole('button', { name: 'Use these details' }).click();
+    assert.equal(await vendor.getByLabel('Business name').inputValue(), business);
+    assert.equal(await vendor.getByLabel('Business description').inputValue(), 'Imported biography');
     await vendor.getByRole('button', { name: 'Save draft' }).click();
     await vendor.getByText('Draft saved.', { exact: true }).waitFor();
     await vendor.reload();

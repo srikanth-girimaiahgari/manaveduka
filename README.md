@@ -118,6 +118,8 @@ The browser suite covers desktop, tablet and mobile at the eight widths listed i
 
 Publishing makes the image available to pull. A long-running deployment requires a Docker host to pull and start it with its PostgreSQL configuration. The [deployment guide](docs/DEPLOYMENT.md) explains the image and Netlify release paths.
 
+The [Windows local updater](docs/DEPLOYMENT.md#keep-a-windows-docker-desktop-checkout-up-to-date) can apply successful releases automatically to this checkout while Docker Desktop is running.
+
 ## Netlify browsing preview
 
 The published Netlify site is a static browsing preview. Develop and test at localhost:3000. After explicit approval, `npm run build:preview` prepares `dist/` for manual publication. The preview has the public frontend and sample catalog. Sign-in and booking tests run on the local Docker app. See [DEPLOYMENT.md](docs/DEPLOYMENT.md) for the release gate and dashboard settings.
@@ -125,6 +127,8 @@ The published Netlify site is a static browsing preview. Develop and test at loc
 ## Vendor and admin workspaces
 
 Approved vendors can edit their business profile and add up to eight HTTPS portfolio images at `/vendor/dashboard`. A fixed package price enables checkout with payment arranged directly with the vendor. Vendors can block or reopen dates at `/vendor/calendar` and see confirmed bookings and customer contact details for their own business.
+
+Once [Meta Business Discovery is configured](docs/DEPLOYMENT.md#instagram-vendor-autofill), a vendor can use their Instagram profile link to fill blank business details and choose photos to import.
 
 Administrators can see review and listing counts at `/admin/dashboard`, then search, edit, archive, restore, and inspect availability at `/admin/vendors`. Vendor profile edits appear in listing history. Admin calendar views omit customer contact details.
 

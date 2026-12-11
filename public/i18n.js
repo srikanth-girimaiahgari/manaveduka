@@ -352,5 +352,23 @@ Object.assign(te, {
   "Total vendors": "మొత్తం సేవాదారులు",
   "Live vendors": "ప్రచురిత సేవాదారులు"
 });
+Object.assign(te, {
+  "Autofill from Instagram": "ఇన్‌స్టాగ్రామ్ నుంచి వివరాలు పూరించండి",
+  "Find Instagram details": "ఇన్‌స్టాగ్రామ్ వివరాలు వెతకండి",
+  "Enter your business or creator profile link in the Instagram field. Import fills blank details and copies only the photos you choose.": "ఇన్‌స్టాగ్రామ్ ఫీల్డ్‌లో మీ వ్యాపార లేదా క్రియేటర్ ప్రొఫైల్ లింక్ ఇవ్వండి. ఖాళీ వివరాలు మరియు మీరు ఎంచుకున్న ఫోటోలు మాత్రమే జోడించబడతాయి.",
+  "Enter an Instagram profile link.": "ఇన్‌స్టాగ్రామ్ ప్రొఫైల్ లింక్ ఇవ్వండి.",
+  "Instagram import needs to be connected by the site administrator.": "సైట్ నిర్వాహకుడు ఇన్‌స్టాగ్రామ్‌ను కనెక్ట్ చేయాలి.",
+  "Instagram could not find an eligible public business or creator profile.": "అర్హమైన పబ్లిక్ వ్యాపార లేదా క్రియేటర్ ప్రొఫైల్ దొరకలేదు.",
+  "Instagram import is temporarily unavailable.": "ఇన్‌స్టాగ్రామ్ దిగుమతి తాత్కాలికంగా అందుబాటులో లేదు.",
+  "Instagram is busy. Try again later.": "ఇన్‌స్టాగ్రామ్ ప్రస్తుతం బిజీగా ఉంది. తర్వాత ప్రయత్నించండి.",
+  "Looking up Instagram…": "ఇన్‌స్టాగ్రామ్ వివరాలు వెతుకుతోంది…",
+  "Find details again for the new link.": "కొత్త లింక్ కోసం వివరాలను మళ్లీ వెతకండి.",
+  "Review the details and choose any photos to import.": "వివరాలను చూసి జోడించాల్సిన ఫోటోలను ఎంచుకోండి.",
+  "Use Instagram profile photo": "ఇన్‌స్టాగ్రామ్ ప్రొఫైల్ ఫోటోను వాడండి",
+  "Add portfolio photo": "పోర్ట్‌ఫోలియో ఫోటోను జోడించండి",
+  "Use these details": "ఈ వివరాలను వాడండి",
+  "Some photos could not be imported. You can upload them manually.": "కొన్ని ఫోటోలు జోడించలేకపోయాము. వాటిని మీరే అప్‌లోడ్ చేయవచ్చు.",
+  "Instagram details added. Review and save your listing.": "ఇన్‌స్టాగ్రామ్ వివరాలు జోడించబడ్డాయి. పరిశీలించి సేవ్ చేయండి."
+});
 const en = Object.fromEntries(Object.keys(te).map(key => [key, key]));
 function tr(key) { return (lang === 'Telugu' ? te : en)[key] ?? key; }

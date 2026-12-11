@@ -18,6 +18,18 @@ For a repeatable rollout or rollback, pull `:sha-<full-commit-sha>` for the rele
 
 The registry stores images. Running the release continuously requires a Docker host and PostgreSQL. This workflow publishes to GHCR and leaves the separately hosted Netlify preview in place.
 
+### Keep a Windows Docker Desktop checkout up to date
+
+Run [scripts/install-local-updater.ps1](../scripts/install-local-updater.ps1) once as the Windows user who runs Docker Desktop. It schedules a check every five minutes while that user is signed in. The task verifies that the `main` run successfully published an image, fast-forwards a clean checkout to that tested commit, and runs `docker compose up -d --build --no-deps app` on the laptop. It records a release only after the app health check succeeds. Local edits and branches are left alone. The installer and updater use outbound Git and HTTPS access.
+
+Use `scripts/update-local-app.ps1 -CheckOnly` to verify the published commit without updating Docker. The task writes its last error and applied revision under `%LOCALAPPDATA%\ManaVeduka`. Disable **ManaVeduka local Docker update** in Task Scheduler to pause it.
+
+### Instagram vendor autofill
+
+Supply `META_IG_ACCOUNT_ID`, `META_IG_ACCESS_TOKEN`, and `META_GRAPH_VERSION` to Express. For Docker Compose, put them in your ignored `.env` and recreate the app container. Use a Meta app configured for Instagram API with Facebook Login and Business Discovery access. The account ID is the calling professional Instagram account ID. Use a supported Graph API version for your Meta app. See [Meta's Instagram API documentation](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api).
+
+In the vendor form, enter a public professional profile link and choose **Find Instagram details**. Review the available name, bio, and website, then select a profile photo or portfolio images to copy. The app fills blank text fields and ranks the returned recent posts by likes plus comments when those counts are supplied. The vendor still enters private contact details, service areas, categories, and pricing. Imported photos are subject to the app's JPEG limits and stay private until attached to a visible approved listing.
+
 ## Environment configuration
 
 | Variable | Purpose |

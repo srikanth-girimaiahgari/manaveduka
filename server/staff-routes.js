@@ -53,7 +53,7 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
 
   function sendPortal(req, res) {
     res.set('Cache-Control', 'no-store');
-    res.set('Content-Security-Policy', "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    res.set('Content-Security-Policy', "default-src 'self'; img-src 'self' https://*.cdninstagram.com https://*.fbcdn.net; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     res.sendFile(portal);
   }
 
@@ -122,7 +122,7 @@ module.exports = function registerStaffRoutes(app, db, { route, hash, error, dem
       await db.query('DELETE FROM staff_sessions WHERE token = $1', [req.staff.tokenHash]);
       res.clearCookie(cookieName, cookieOptions).json({ ok: true });
     }));
-    registerVendorOnboarding(app, db, { role, route, error, sameOrigin });
+    registerVendorOnboarding(app, db, { role, route, error, sameOrigin, allowAttempt });
     app.use(prefix, (req, res) => error(res, 404, 'INVALID_REQUEST'));
 
     app.get(`/${role}`, (req, res) => res.redirect(`/${role}/dashboard`));

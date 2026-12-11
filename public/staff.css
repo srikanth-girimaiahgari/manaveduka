@@ -65,3 +65,6 @@
   .staff-calendar-grid { gap: .2rem; }
   .staff-calendar-grid small { font-size: .64rem; }
 }
+.instagram-photo-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .5rem; margin-block: .75rem; }
+.instagram-photo-options label { display: grid; gap: .35rem; margin: 0; padding: .4rem; border: 1px solid var(--line); border-radius: .55rem; }
+.instagram-photo-options img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .35rem; }

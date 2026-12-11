@@ -19,6 +19,9 @@ services:
     environment:
       NODE_ENV: development
       DEMO_MODE: 'true'
+      META_IG_ACCOUNT_ID: ${META_IG_ACCOUNT_ID:-}
+      META_IG_ACCESS_TOKEN: ${META_IG_ACCESS_TOKEN:-}
+      META_GRAPH_VERSION: ${META_GRAPH_VERSION:-}
       PGHOST: db
       PGUSER: ${POSTGRES_USER:-mana}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in your local .env}

@@ -207,6 +207,105 @@ function photoPicker(target, label, multiple = false) {
   return field;
 }
 
+function instagramAutofill(form) {
+  const fieldset = node('fieldset', undefined, 'application-categories');
+  const lookup = node('button', 'Find Instagram details', 'alt');
+  lookup.type = 'button';
+  const status = node('p');
+  status.setAttribute('role', 'status');
+  const preview = node('div', undefined, 'instagram-suggestions');
+  const labels = {
+    INVALID_INSTAGRAM_PROFILE: 'Enter an Instagram profile link.',
+    INSTAGRAM_NOT_CONFIGURED: 'Instagram import needs to be connected by the site administrator.',
+    INSTAGRAM_PROFILE_UNAVAILABLE: 'Instagram could not find an eligible public business or creator profile.',
+    INSTAGRAM_UNAVAILABLE: 'Instagram import is temporarily unavailable.',
+    INSTAGRAM_BUSY: 'Instagram is busy. Try again later.'
+  };
+  function report(label) {
+    status.dataset.label = label;
+    renderStaffLabels();
+  }
+  form.elements.instagram.addEventListener('input', () => preview.replaceChildren());
+  lookup.addEventListener('click', async () => {
+    if (form.dataset.mediaPending) return;
+    lookup.disabled = true;
+    preview.replaceChildren();
+    const instagram = form.elements.instagram.value;
+    report('Looking up Instagram…');
+    try {
+      const result = await staffRequest('instagram-import', 'POST', { instagram });
+      if (form.elements.instagram.value !== instagram) { report('Find details again for the new link.'); return; }
+      for (const value of [result.businessName, result.description, result.website].filter(Boolean)) {
+        const line = node('p');
+        line.textContent = value;
+        preview.append(line);
+      }
+      const photos = node('div', undefined, 'instagram-photo-options');
+      const options = [];
+      for (const [url, label, key] of [
+        [result.logo, 'Use Instagram profile photo', 'logo'],
+        ...result.photos.map(url => [url, 'Add portfolio photo', 'portfolio'])
+      ]) {
+        if (!url) continue;
+        const input = node('input');
+        input.type = 'checkbox';
+        const image = node('img');
+        image.src = url;
+        image.alt = '';
+        image.referrerPolicy = 'no-referrer';
+        const choice = labeled(label, input);
+        choice.prepend(image);
+        photos.append(choice);
+        options.push({ input, url, key });
+      }
+      const apply = node('button', 'Use these details', 'alt');
+      apply.type = 'button';
+      apply.addEventListener('click', async () => {
+        if (form.dataset.mediaPending) return;
+        const selected = options.filter(({ input }) => input.checked);
+        const portfolio = form.elements.portfolio;
+        const links = portfolio.value.split('\n').map(value => value.trim()).filter(Boolean);
+        if (links.length + selected.filter(item => item.key === 'portfolio').length > 8) {
+          report('Choose up to eight portfolio photos.');
+          return;
+        }
+        form.dataset.mediaPending = 'true';
+        apply.disabled = lookup.disabled = true;
+        try {
+          for (const key of ['businessName', 'description', 'website']) {
+            if (!form.elements[key].value.trim() && result[key]) form.elements[key].value = result[key];
+          }
+          form.elements.instagram.value = result.instagram;
+          const imported = new Map();
+          let missed = false;
+          for (const { key, url } of selected) {
+            try {
+              if (!imported.has(url)) imported.set(url, (await staffRequest('instagram-photo', 'POST', { url })).url);
+              const local = imported.get(url);
+              if (key === 'logo') form.elements.logo.value = local;
+              else links.push(local);
+              form.elements[key].dispatchEvent(new Event('input'));
+            } catch { missed = true; }
+          }
+          portfolio.value = [...new Set(links)].join('\n');
+          portfolio.dispatchEvent(new Event('input'));
+          preview.replaceChildren();
+          report(missed ? 'Some photos could not be imported. You can upload them manually.' : 'Instagram details added. Review and save your listing.');
+        } finally {
+          delete form.dataset.mediaPending;
+          lookup.disabled = false;
+        }
+      });
+      preview.append(photos, apply);
+      report('Review the details and choose any photos to import.');
+    } catch (error) { report(labels[error.message] ?? labels.INSTAGRAM_UNAVAILABLE); }
+    finally { lookup.disabled = false; }
+  });
+  fieldset.append(node('legend', 'Autofill from Instagram'),
+    node('p', 'Enter your business or creator profile link in the Instagram field. Import fills blank details and copies only the photos you choose.', 'muted'), lookup, status, preview);
+  return fieldset;
+}
+
 async function loadVendorApplication(notice) {
   const { application, categories } = await staffRequest('application');
   const section = node('section', undefined, 'staff-panel');
@@ -253,7 +352,8 @@ async function loadVendorApplication(notice) {
   if (!live) controls.append(submit);
   grid.append(photoPicker(grid.querySelector('[name="logo"]'), 'Upload business logo'));
   portfolio.append(photoPicker(portfolio.querySelector('[name="portfolio"]'), 'Upload portfolio photos', true));
-  form.append(grid, node('p', 'Set a fixed package price to accept bookings with payment arranged directly. Leave it blank to disable new bookings.', 'muted'),
+  form.append(grid);
+  form.append(instagramAutofill(form), node('p', 'Set a fixed package price to accept bookings with payment arranged directly. Leave it blank to disable new bookings.', 'muted'),
     services, portfolio, controls);
   section.append(node('p', live ? 'Your listing is visible in the marketplace.' : 'You can save a draft and finish it later.', 'muted'), form);
   writeWorkspace(section);
