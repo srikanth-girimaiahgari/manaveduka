@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { buildPreview } = require('../scripts/build-netlify-preview.js');
-const catalog = require('../catalog.json');
+const catalog = require('../data/catalog.json');
 
 test('Netlify preview contains the public catalog and no local database configuration', t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'mv-preview-'));

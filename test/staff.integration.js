@@ -3,8 +3,8 @@ const { randomBytes, randomInt } = require('node:crypto');
 const fs = require('node:fs');
 const test = require('node:test');
 const { Pool } = require('pg');
-const { provisionAccount } = require('./staff-credentials');
-const { hash } = require('./server');
+const { provisionAccount } = require('./server/staff-credentials');
+const { hash } = require('./server/server');
 
 const db = new Pool();
 const base = 'http://127.0.0.1:3000';

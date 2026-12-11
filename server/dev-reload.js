@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 module.exports = app => {
-  const directory = path.join(__dirname, 'public');
+  const directory = path.join(__dirname, '..', 'public');
   app.get('/__dev/version', (req, res) => {
     res.set('Cache-Control', 'no-store');
     const version = fs.readdirSync(directory, { recursive: true }).sort().map(name => {

@@ -4,7 +4,7 @@ const { roles, normalizeEmail, validPassword, verifyPassword, provisionAccount }
 const { registerVendorOnboarding } = require('./vendor-onboarding');
 const { registerProfilePhoto, sameOrigin } = require('./media-routes');
 
-const portal = path.join(__dirname, 'staff.html');
+const portal = path.join(__dirname, 'views', 'staff.html');
 const durations = { vendor: 8 * 60 * 60 * 1000, admin: 2 * 60 * 60 * 1000 };
 const cookieName = 'mv_staff';
 

@@ -12,7 +12,7 @@
 | vendor_applications | One record per vendor staff account, with a stable public listing UUID, validated business profile, workflow status, optimistic concurrency version, latest review note and optional archive timestamp. |
 | vendor_review_events | Tracks workflow transitions and directory actions with the vendor application, actor, action, old and new status, reason, and timestamp. |
 
-The sample vendor catalog resides in `catalog.json`. Express executes the idempotent statements in `schema.sql` at startup. Milestone 3 adds the two vendor tables and indexes. Profile details are validated before storage. Writes use versions to prevent stale saves and competing decisions. Workflow transitions and their history entries are committed in one statement. The existing customer tables and rows are preserved.
+The sample vendor catalog resides in [`data/catalog.json`](../data/catalog.json). Express executes the idempotent statements in [`db/schema.sql`](../db/schema.sql) at startup. Milestone 3 adds the two vendor tables and indexes. Profile details are validated before storage. Writes use versions to prevent stale saves and competing decisions. Workflow transitions and their history entries are committed in one statement. The existing customer tables and rows are preserved.
 
 For future migrations, preserve existing rows and volumes. Test additive changes on an isolated database and against a snapshot of an older schema. Review data backfills, uniqueness validation and restore plans before any production migration. Planned entities and sequencing are in [ROADMAP.md](ROADMAP.md).
 

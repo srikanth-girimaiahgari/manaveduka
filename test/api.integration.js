@@ -1,7 +1,7 @@
 const { randomInt } = require('node:crypto');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const catalog = require('../catalog.json');
+const catalog = require('../data/catalog.json');
 
 const base = process.env.TEST_BASE_URL ?? 'http://localhost:3000';
 const vendor = catalog[0];

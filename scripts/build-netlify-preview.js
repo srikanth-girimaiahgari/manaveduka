@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const catalog = require('../catalog.json');
+const catalog = require('../data/catalog.json');
 
 function buildPreview(directory) {
   fs.cpSync(path.join(__dirname, '..', 'public'), directory, { recursive: true });

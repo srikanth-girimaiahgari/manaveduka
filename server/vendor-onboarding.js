@@ -1,4 +1,4 @@
-const catalog = require('./catalog.json');
+const catalog = require('../data/catalog.json');
 const { isJpeg, jpegBody, vendorMediaPattern } = require('./media-routes');
 const listingKey = /^listing:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const onlinePackage = 'Standard event package';

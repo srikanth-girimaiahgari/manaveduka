@@ -1,5 +1,5 @@
 const { Pool } = require('pg');
-const { provisionAccount } = require('../staff-credentials');
+const { provisionAccount } = require('../server/staff-credentials');
 
 async function main() {
   const [role, email] = process.argv.slice(2);

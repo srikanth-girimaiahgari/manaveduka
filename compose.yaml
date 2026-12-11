@@ -32,32 +32,19 @@ services:
           path: ./public
           target: /app/public
         - action: sync+restart
-          path: ./server.js
-          target: /app/server.js
-        - action: sync+restart
-          path: ./schema.sql
-          target: /app/schema.sql
-        - action: sync+restart
-          path: ./catalog.json
-          target: /app/catalog.json
-        - action: sync+restart
-          path: ./dev-reload.js
-          target: /app/dev-reload.js
-        - action: sync+restart
-          path: ./staff-credentials.js
-          target: /app/staff-credentials.js
-        - action: sync+restart
-          path: ./staff-routes.js
-          target: /app/staff-routes.js
-        - action: sync+restart
-          path: ./vendor-onboarding.js
-          target: /app/vendor-onboarding.js
-        - action: sync+restart
-          path: ./media-routes.js
-          target: /app/media-routes.js
+          path: ./server
+          target: /app/server
+          ignore:
+            - views/
         - action: sync
-          path: ./staff.html
-          target: /app/staff.html
+          path: ./server/views
+          target: /app/server/views
+        - action: sync+restart
+          path: ./db
+          target: /app/db
+        - action: sync+restart
+          path: ./data
+          target: /app/data
         - action: sync
           path: ./scripts/provision-staff.js
           target: /app/scripts/provision-staff.js

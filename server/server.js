@@ -3,7 +3,7 @@ const { Pool } = require('pg');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const catalog = require('./catalog.json');
+const catalog = require('../data/catalog.json');
 const { approvedListings, withCalendarTransaction, findBookableVendor, validDate, today } = require('./vendor-onboarding');
 const { registerPublicMedia, registerProfilePhoto, sameOrigin } = require('./media-routes');
 
@@ -178,7 +178,7 @@ app.post('/api/bookings', route(async (req, res) => {
 }));
 
 if (demo) require('./dev-reload')(app);
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   if (err.type === 'entity.parse.failed') return error(res, 400, 'INVALID_REQUEST');
@@ -188,7 +188,7 @@ app.use((err, req, res, next) => {
 });
 
 async function start() {
-  await db.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  await db.query(fs.readFileSync(path.join(__dirname, '..', 'db', 'schema.sql'), 'utf8'));
   app.listen(process.env.PORT || 3000, '0.0.0.0', () => console.log('ManaVeduka listening'));
 }
 if (require.main === module) start().catch(err => {
