@@ -108,7 +108,15 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-The browser suite covers desktop, tablet and mobile at the eight widths listed in [TESTING.md](docs/TESTING.md). GitHub Actions validates npm, runs Compose integration and browser smoke tests, and reports both results.
+The browser suite covers desktop, tablet and mobile at the eight widths listed in [TESTING.md](docs/TESTING.md).
+
+## From local testing to a published Docker image
+
+1. Validate changes with an isolated Compose project and a test PostgreSQL volume. See the [testing guide](docs/TESTING.md).
+2. Push the changes to GitHub. Actions runs npm checks, builds the app image, starts the app and PostgreSQL on a temporary GitHub-hosted runner, and runs the integration and Chrome tests. The job logs show **Show runner containers** and **Stop Compose services**. Your local Docker Desktop stack is managed independently through local Compose commands.
+3. On a successful push to `main`, Actions publishes the same tested app image to **`ghcr.io/srikanth-girimaiahgari/manaveduka`**. Use `:sha-<full-commit-sha>` for a specific release or `:latest` for the current published release. Pull requests run the checks without publishing.
+
+Publishing makes the image available to pull. A long-running deployment requires a Docker host to pull and start it with its PostgreSQL configuration. The [deployment guide](docs/DEPLOYMENT.md) explains the image and Netlify release paths.
 
 ## Netlify browsing preview
 

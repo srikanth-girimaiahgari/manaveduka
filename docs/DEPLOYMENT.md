@@ -2,9 +2,21 @@
 
 ## Local-first policy
 
-Use Docker Compose on `http://localhost:3000`. Keep the named PostgreSQL volume. GitHub Actions builds and tests the application. The workflow contains no Netlify deployment steps. Work on local feature branches until Netlify build controls have been verified. Merge to the production branch and publish only after explicit approval.
+Use Docker Compose on `http://localhost:3000`. Keep the named PostgreSQL volume. GitHub Actions builds and tests the application, then publishes the tested Docker image on successful pushes to `main`. Netlify releases are manual and require approval.
 
 The current Netlify site is a manually published static browsing preview. Its public files do not connect to PostgreSQL. The repository sets `build.ignore = "exit 0"` to skip Git-connected builds once the configuration is present on the triggering branch. Netlify build hooks can bypass the ignore command. Repository settings alone cannot prove the current dashboard configuration or existing hooks.
+
+## Docker image releases
+
+The [CI workflow](../.github/workflows/ci.yml) starts temporary app and PostgreSQL containers on a GitHub-hosted runner. It stops them after the tests. The database volume and test records stay on that runner. The separate publish job loads the tested app image and pushes it to GitHub Container Registry using the workflow's `GITHUB_TOKEN`.
+
+```sh
+docker pull ghcr.io/srikanth-girimaiahgari/manaveduka:latest
+```
+
+For a repeatable rollout or rollback, pull `:sha-<full-commit-sha>` for the release you want, or pin the digest reported by the publishing step. Private packages require registry authentication and package access. The image starts in production mode by default. Supply the target database settings when starting a container and serve it behind HTTPS. The local Compose file starts a development build with demo authentication enabled.
+
+The registry stores images. Running the release continuously requires a Docker host and PostgreSQL. This workflow publishes to GHCR and leaves the separately hosted Netlify preview in place.
 
 ## Environment configuration
 

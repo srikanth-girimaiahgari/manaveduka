@@ -2,6 +2,17 @@
 
 Use Node 22 and the local Docker stack. Use an isolated test database when running the booking and authentication suites, which create synthetic customers and bookings. Retain the working database volume.
 
+For an isolated run in PowerShell, use a distinct Compose project and an open localhost port. The project name separates the validation containers, image, and PostgreSQL volume from the everyday development stack.
+
+```powershell
+$env:APP_PORT = '3013'
+$env:TEST_BASE_URL = 'http://localhost:3013'
+docker compose -p manaveduka-checks up -d --build
+npm run test:integration
+docker compose -p manaveduka-checks down
+Remove-Item Env:APP_PORT, Env:TEST_BASE_URL
+```
+
 ```sh
 docker compose up -d --build
 npm ci

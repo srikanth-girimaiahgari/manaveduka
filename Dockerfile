@@ -1,4 +1,7 @@
 FROM node:22-alpine
+ARG VCS_REF=local
+LABEL org.opencontainers.image.source="https://github.com/srikanth-girimaiahgari/manaveduka" \
+      org.opencontainers.image.revision="${VCS_REF}"
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package*.json ./
